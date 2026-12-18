@@ -29,6 +29,14 @@ A séma TypeORM migrációkkal van kezelve (`synchronize: false`), a `src/migrat
 npm run migration:run
 ```
 
+Üres adatbázis esetén a demó adatok (szerepkörönként egy-egy kipróbálható fiók, szolgáltatások, időpontok) betölthetők ezzel:
+
+```bash
+npm run seed
+```
+
+A seed csak akkor fut le, ha a `users` tábla üres, meglévő adatokat sosem módosít. A demó fiókok listája a gyökér [README.md](../README.md)-ben található.
+
 További hasznos parancsok:
 
 ```bash

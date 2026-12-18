@@ -1,0 +1,54 @@
+# VitaPont – a teljes rendszer egy paranccsal:  docker compose up --build
+#
+#   Frontend:  http://localhost:4200
+#   Backend:   http://localhost:3000   (API dokumentáció: http://localhost:3000/api-docs)
+#
+# Első indításkor a backend lefuttatja az adatbázis-migrációkat és betölti a demó adatokat
+# (a demó fiókokat lásd a README-ben). Az adatbázis tartalma a "db-data" kötetben megmarad;
+# teljes alaphelyzetbe állítás: docker compose down -v
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: clinic
+      POSTGRES_PASSWORD: clinic
+      POSTGRES_DB: clinic_db
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinic -d clinic_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./clinic-backend
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: clinic
+      DB_PASSWORD: clinic
+      DB_DATABASE: clinic_db
+      # Helyi bemutatóhoz elég ez az alapérték; élesben mindenképp egyedi, titkos kulcsot kell megadni
+      # (pl. egy .env fájlban a docker-compose.yml mellett: JWT_SECRET=...)
+      JWT_SECRET: ${JWT_SECRET:-vitapont-demo-kulcs-csak-helyi-bemutatohoz}
+      JWT_EXPIRES_IN: 1h
+      PORT: 3000
+      # Az időpontok helyi (magyar) időben tárolódnak, ahogy a fejlesztői környezetben is
+      TZ: Europe/Budapest
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./clinic-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
