@@ -1,0 +1,463 @@
+<div class="dashboard-container">
+
+  <!-- STATISZTIKA -->
+  <h2>Statisztika</h2>
+
+  <div class="stats-panel" *ngIf="stats">
+    <div class="stats-cards">
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.totalAppointments }}</div>
+        <div class="stat-label">Összes időpont</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.upcomingCount }}</div>
+        <div class="stat-label">Közelgő időpont</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.estimatedRevenue | number:'1.0-0' }} Ft</div>
+        <div class="stat-label">Becsült bevétel</div>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <!-- Napi bontás (utolsó ~14 nap) -->
+      <div class="chart-box" *ngIf="stats.dailyCounts.length">
+        <h4>Foglalások az utóbbi napokban</h4>
+        <div class="bar-chart vertical">
+          <div class="bar-column" *ngFor="let d of stats.dailyCounts">
+            <div class="bar-track">
+              <div class="bar-fill" [style.height.%]="(d.count / maxDailyCount) * 100" [title]="d.count"></div>
+            </div>
+            <span class="bar-label">{{ formatShortDate(d.date) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legnépszerűbb szolgáltatások -->
+      <div class="chart-box" *ngIf="stats.byService.length">
+        <h4>Legnépszerűbb szolgáltatások</h4>
+        <div class="bar-chart horizontal">
+          <div class="bar-row" *ngFor="let s of stats.byService">
+            <span class="bar-row-label">{{ s.name }}</span>
+            <div class="bar-track">
+              <div class="bar-fill" [style.width.%]="(s.count / maxServiceCount) * 100"></div>
+            </div>
+            <span class="bar-row-count">{{ s.count }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Orvosonkénti bontás: csak adminnak van értelme (doctor/assistant már eleve egy orvosra van szűkítve) -->
+      <div class="chart-box" *ngIf="stats.byDoctor.length">
+        <h4>Időpontok orvosonként</h4>
+        <div class="bar-chart horizontal">
+          <div class="bar-row" *ngFor="let d of stats.byDoctor">
+            <span class="bar-row-label">{{ d.name }}</span>
+            <div class="bar-track">
+              <div class="bar-fill" [style.width.%]="(d.count / maxDoctorCount) * 100"></div>
+            </div>
+            <span class="bar-row-count">{{ d.count }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section-title">Felhasználók kezelése</h2>
+
+  <!-- ÚJ: KERESŐSÁV + ÚJ FELHASZNÁLÓ GOMB -->
+  <div class="search-container">
+    <input
+      type="text"
+      placeholder="Keresés név, e-mail, szerepkör, TAJ szám vagy telefonszám alapján..."
+      [(ngModel)]="searchTerm"
+      (ngModelChange)="filterUsers()"
+      class="search-input">
+
+    <button type="button" class="btn-new-user" (click)="openCreateUserModal()">+ Új felhasználó</button>
+  </div>
+  
+  <!-- GÖRGETHETŐ FELHASZNÁLÓI LISTA -->
+  <div class="table-scroll-container" #scrollContainer>
+    <table class="user-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Szerepkör</th>
+          <th>E-mail</th>
+          <th>Felhasználónév</th>
+          <th>Név</th>
+          <th>Telefon</th>
+          <th>TAJ szám</th>
+          <th>Állapot</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          *ngFor="let user of users"
+          (click)="openUserModal(user)"
+          class="clickable-row"
+          [ngClass]="{'highlighted-row': user.id === highlightedUserId}">
+          <td>{{ user.id }}</td>
+          <td>{{ user.role }}</td>
+          <td>{{ user.email }}</td>
+          <td>{{ user.username }}</td>
+          <td>{{ user.lastName }} {{ user.firstName }}</td>
+          <td>{{ user.phone || '-' }}</td>
+          <td>{{ user.tajNumber || '-' }}</td>
+          <td>
+            <span class="badge" [ngClass]="{'blocked': user.isBlocked, 'active': !user.isBlocked}">
+              {{ user.isBlocked ? 'Blokkolva' : 'Aktív' }}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- BŐVÍTETT MODAL A SZERKESZTÉSHEZ -->
+  <div class="modal-overlay" *ngIf="isModalOpen">
+    <div class="modal-content">
+      <h3>Felhasználó módosítása (ID: {{ selectedUser.id }})</h3>
+      
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Vezetéknév</label>
+          <input type="text" [(ngModel)]="selectedUser.lastName">
+        </div>
+        
+        <div class="form-group">
+          <label>Keresztnév</label>
+          <input type="text" [(ngModel)]="selectedUser.firstName">
+        </div>
+
+        <div class="form-group">
+          <label>Felhasználónév</label>
+          <input type="text" [(ngModel)]="selectedUser.username">
+        </div>
+
+        <div class="form-group">
+          <label>E-mail</label>
+          <input type="email" [(ngModel)]="selectedUser.email">
+        </div>
+
+        <div class="form-group">
+          <label>Telefonszám</label>
+          <input type="text" [(ngModel)]="selectedUser.phone">
+        </div>
+
+        <div class="form-group">
+          <label>TAJ szám</label>
+          <input type="text" [(ngModel)]="selectedUser.tajNumber">
+        </div>
+        
+        <!-- A szerepkör csak ADMIN felhasználóknak elérhető -->
+        <div class="form-group full-width" *ngIf="isAdmin">
+          <label>Szerepkör</label>
+          <select [(ngModel)]="selectedUser.role">
+            <option value="ADMIN">ADMIN</option>
+            <option value="DOCTOR">DOCTOR</option>
+            <option value="ASSISTANT">ASSISTANT</option>
+            <option value="PATIENT">PATIENT</option>
+          </select>
+        </div>
+
+        <!-- Csak DOCTOR szerepkörnél értelmezett: saját rendelési idő, ha üres, az alapértelmezett 08:00-18:00 érvényes -->
+        <div class="form-group" *ngIf="selectedUser.role === 'DOCTOR'">
+          <label>Rendelés kezdete</label>
+          <input type="time" [(ngModel)]="selectedUser.workStartTime">
+        </div>
+        <div class="form-group" *ngIf="selectedUser.role === 'DOCTOR'">
+          <label>Rendelés vége</label>
+          <input type="time" [(ngModel)]="selectedUser.workEndTime">
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <div style="display: flex; gap: 8px;">
+          <button
+            type="button"
+            class="btn-block"
+            [ngClass]="{'unblock': selectedUser.isBlocked}"
+            (click)="toggleBlockStatus()">
+            {{ selectedUser.isBlocked ? 'Blokkolás Feloldása' : 'Felhasználó Blokkolása' }}
+          </button>
+
+          <!-- Jelszó-visszaállítás: csak ADMIN teheti meg, a felhasználó jelenlegi jelszavának ismerete nélkül -->
+          <button
+            type="button"
+            class="btn-password-reset"
+            *ngIf="isAdmin"
+            (click)="openPasswordResetModal()">
+            Jelszó módosítása
+          </button>
+        </div>
+
+        <div class="right-actions">
+          <button class="btn-cancel" (click)="closeModal()">Mégse</button>
+          <button class="btn-save" (click)="saveUser()">Mentés</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JELSZÓ-VISSZAÁLLÍTÁS MODAL (admin) -->
+  <div class="modal-overlay" *ngIf="isPasswordResetModalOpen" (click)="closePasswordResetModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()" style="max-width: 420px;">
+      <h3>Jelszó módosítása ({{ selectedUser?.username }})</h3>
+
+      <div *ngIf="passwordResetError" class="error-alert">{{ passwordResetError }}</div>
+
+      <div class="form-group full-width">
+        <label>Új jelszó</label>
+        <input type="password" [(ngModel)]="passwordResetForm.newPassword">
+      </div>
+
+      <div class="form-group full-width">
+        <label>Új jelszó megerősítése</label>
+        <input type="password" [(ngModel)]="passwordResetForm.confirmPassword">
+      </div>
+
+      <div class="modal-actions">
+        <div class="right-actions">
+          <button class="btn-cancel" (click)="closePasswordResetModal()">Mégse</button>
+          <button class="btn-save" (click)="submitPasswordReset()">Mentés</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ÚJ FELHASZNÁLÓ LÉTREHOZÁSA MODAL -->
+  <div class="modal-overlay" *ngIf="isCreateModalOpen">
+    <div class="modal-content">
+      <h3>Új felhasználó létrehozása</h3>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Vezetéknév</label>
+          <input type="text" [(ngModel)]="newUser.lastName">
+        </div>
+
+        <div class="form-group">
+          <label>Keresztnév</label>
+          <input type="text" [(ngModel)]="newUser.firstName">
+        </div>
+
+        <div class="form-group">
+          <label>Felhasználónév *</label>
+          <input type="text" [(ngModel)]="newUser.username">
+        </div>
+
+        <div class="form-group">
+          <label>E-mail *</label>
+          <input type="email" [(ngModel)]="newUser.email">
+        </div>
+
+        <div class="form-group">
+          <label>Jelszó *</label>
+          <input type="password" [(ngModel)]="newUser.password">
+        </div>
+
+        <div class="form-group">
+          <label>Telefonszám</label>
+          <input type="text" [(ngModel)]="newUser.phone">
+        </div>
+
+        <div class="form-group">
+          <label>TAJ szám</label>
+          <input type="text" [(ngModel)]="newUser.tajNumber">
+        </div>
+
+        <!-- A szerepkör csak ADMIN felhasználóknak elérhető, másnak mindig PATIENT jön létre -->
+        <div class="form-group full-width" *ngIf="isAdmin">
+          <label>Szerepkör</label>
+          <select [(ngModel)]="newUser.role">
+            <option value="patient">PATIENT</option>
+            <option value="doctor">DOCTOR</option>
+            <option value="assistant">ASSISTANT</option>
+            <option value="admin">ADMIN</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="modal-actions" style="justify-content: flex-end;">
+        <div class="right-actions">
+          <button class="btn-cancel" (click)="closeCreateModal()">Mégse</button>
+          <button class="btn-save" (click)="createUser()">Létrehozás</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SZOLGÁLTATÁSOK KEZELÉSE -->
+  <h2 class="section-title">Szolgáltatások kezelése</h2>
+
+  <div class="search-container">
+    <input
+      type="text"
+      placeholder="Keresés megnevezés alapján..."
+      [(ngModel)]="serviceSearchTerm"
+      class="search-input">
+
+    <button type="button" class="btn-new-user" (click)="openCreateServiceModal()">+ Szolgáltatás hozzáadása</button>
+  </div>
+
+  <div class="table-scroll-container">
+    <table class="user-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Megnevezés</th>
+          <th>Időtartam (perc)</th>
+          <th>Ár (Ft)</th>
+          <th>Állapot</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let service of filteredServices">
+          <td>{{ service.id }}</td>
+          <td>{{ service.name }}</td>
+          <td>{{ service.durationMinutes }}</td>
+          <td>{{ service.price }}</td>
+          <td>
+            <span class="badge" [ngClass]="{'blocked': !service.isActive, 'active': service.isActive}">
+              {{ service.isActive ? 'Aktív' : 'Inaktív' }}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ÚJ SZOLGÁLTATÁS LÉTREHOZÁSA MODAL -->
+  <div class="modal-overlay" *ngIf="isServiceModalOpen">
+    <div class="modal-content">
+      <h3>Új szolgáltatás létrehozása</h3>
+
+      <div class="form-grid">
+        <div class="form-group full-width">
+          <label>Megnevezés *</label>
+          <input type="text" [(ngModel)]="newService.name">
+        </div>
+
+        <div class="form-group">
+          <label>Időtartam (perc) *</label>
+          <input type="number" min="1" [(ngModel)]="newService.durationMinutes">
+        </div>
+
+        <div class="form-group">
+          <label>Ár (Ft) *</label>
+          <input type="number" min="0" [(ngModel)]="newService.price">
+        </div>
+      </div>
+
+      <div class="modal-actions" style="justify-content: flex-end;">
+        <div class="right-actions">
+          <button class="btn-cancel" (click)="closeServiceModal()">Mégse</button>
+          <button class="btn-save" (click)="createService()">Létrehozás</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORVOS SZABADNAPOK KEZELÉSE -->
+  <h2 class="section-title">Orvos szabadnapjai</h2>
+
+  <div class="leave-panel">
+    <!-- Doctor csak saját magának jelölhet ki szabadnapot, ezért neki ez a mező le van tiltva (előre a saját
+         ID-jára állítva). Assistant a hozzá rendelt orvos(ok) közül választhat - ha csak egy van, előre ki
+         van töltve neki is, ha több, aktívan ki kell választania, melyikük szabadnapját veszi fel. -->
+    <div class="leave-form">
+      <select [(ngModel)]="newLeaveDoctorId" [disabled]="isDoctorRole" class="form-control">
+        <option value="">Válassz orvost...</option>
+        <option *ngFor="let doc of manageableDoctors" [value]="doc.id">Dr. {{ doc.lastName }} {{ doc.firstName }}</option>
+      </select>
+      <input type="date" [(ngModel)]="newLeaveDate" class="form-control">
+      <button class="btn-save" (click)="addLeaveDay()">Szabadnap hozzáadása</button>
+    </div>
+
+    <input
+      type="text"
+      placeholder="Keresés orvos neve vagy dátum alapján..."
+      [(ngModel)]="leaveDaySearchTerm"
+      class="form-control search-mini">
+
+    <!-- Doctor csak a saját szabadnapjait látja, assistant csak a hozzá rendelt orvosét, más orvosét egyikük se -->
+    <ul class="leave-list" *ngIf="visibleLeaveDays.length">
+      <li *ngFor="let leave of visibleLeaveDays">
+        <span>Dr. {{ leave.doctor?.lastName }} {{ leave.doctor?.firstName }} – {{ leave.date }}</span>
+        <button class="btn-remove-leave" (click)="removeLeaveDay(leave.id)">Törlés</button>
+      </li>
+    </ul>
+  </div>
+
+  <!-- ORVOS-SZOLGÁLTATÁS HOZZÁRENDELÉSEK KEZELÉSE -->
+  <h2 class="section-title">Orvos szolgáltatásai</h2>
+
+  <div class="leave-panel">
+    <p class="hint-text">Ha egy orvoshoz nincs egyetlen szolgáltatás sem hozzárendelve, minden szolgáltatás foglalható hozzá.</p>
+    <!-- Doctor csak saját magához rendelhet szolgáltatást, ezért neki ez a mező le van tiltva (előre a saját
+         ID-jára állítva). Assistant a hozzá rendelt orvos(ok) közül választhat. -->
+    <div class="leave-form">
+      <select [(ngModel)]="newMappingDoctorId" [disabled]="isDoctorRole" class="form-control">
+        <option value="">Válassz orvost...</option>
+        <option *ngFor="let doc of manageableDoctors" [value]="doc.id">Dr. {{ doc.lastName }} {{ doc.firstName }}</option>
+      </select>
+      <select [(ngModel)]="newMappingServiceId" class="form-control">
+        <option value="">Válassz szolgáltatást...</option>
+        <option *ngFor="let srv of services" [value]="srv.id">{{ srv.name }}</option>
+      </select>
+      <button class="btn-save" (click)="addDoctorServiceMapping()">Hozzárendelés</button>
+    </div>
+
+    <input
+      type="text"
+      placeholder="Keresés orvos neve vagy szolgáltatás alapján..."
+      [(ngModel)]="mappingSearchTerm"
+      class="form-control search-mini">
+
+    <!-- Doctor csak a saját hozzárendeléseit látja, más orvosét nem -->
+    <ul class="leave-list" *ngIf="visibleDoctorServiceMappings.length">
+      <li *ngFor="let mapping of visibleDoctorServiceMappings">
+        <span>Dr. {{ mapping.doctor?.lastName }} {{ mapping.doctor?.firstName }} – {{ mapping.service?.name }}</span>
+        <button class="btn-remove-leave" (click)="removeDoctorServiceMapping(mapping.id)">Törlés</button>
+      </li>
+    </ul>
+  </div>
+
+  <!-- ORVOS ASSZISZTENSÉNEK BEÁLLÍTÁSA (csak admin és doctor teheti meg) -->
+  <ng-container *ngIf="isAdmin || isDoctorRole">
+    <h2 class="section-title">Orvos asszisztense</h2>
+
+    <div class="leave-panel">
+      <!-- Doctor csak saját magához rendelhet asszisztenst, ezért neki ez a mező le van tiltva (előre a saját ID-jára állítva) -->
+      <div class="leave-form">
+        <select [(ngModel)]="newAssignmentDoctorId" [disabled]="isDoctorRole" class="form-control">
+          <option value="">Válassz orvost...</option>
+          <option *ngFor="let doc of doctors" [value]="doc.id">Dr. {{ doc.lastName }} {{ doc.firstName }}</option>
+        </select>
+        <select [(ngModel)]="newAssignmentAssistantId" class="form-control">
+          <option value="">Válassz asszisztenst...</option>
+          <option *ngFor="let ass of assignableAssistants" [value]="ass.id">{{ ass.lastName }} {{ ass.firstName }}</option>
+        </select>
+        <button class="btn-save" (click)="assignAssistant()">Hozzárendelés</button>
+      </div>
+
+      <input
+        type="text"
+        placeholder="Keresés asszisztens vagy orvos neve alapján..."
+        [(ngModel)]="assistantSearchTerm"
+        class="form-control search-mini">
+
+      <!-- Doctor csak a saját asszisztenseit látja, admin mindenkiét. Egy asszisztens több sorban
+           is szerepelhet, ha több orvosnak is segít. -->
+      <ul class="leave-list" *ngIf="visibleAssistantAssignments.length">
+        <li *ngFor="let mapping of visibleAssistantAssignments">
+          <span>{{ mapping.assistant?.lastName }} {{ mapping.assistant?.firstName }} – Dr. {{ mapping.doctor?.lastName }} {{ mapping.doctor?.firstName }}</span>
+          <button class="btn-remove-leave" (click)="unassignAssistant(mapping)">Leválasztás</button>
+        </li>
+      </ul>
+    </div>
+  </ng-container>
+</div>

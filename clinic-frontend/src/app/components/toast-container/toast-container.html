@@ -1,0 +1,10 @@
+<div class="toast-container">
+  <div
+    *ngFor="let toast of toastService.toasts()"
+    class="toast"
+    [ngClass]="toast.type"
+    (click)="dismiss(toast.id)"
+    title="Kattints az elrejtéshez">
+    {{ toast.text }}
+  </div>
+</div>

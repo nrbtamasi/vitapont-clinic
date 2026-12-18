@@ -1,0 +1,9 @@
+<div class="confirm-overlay" *ngIf="confirmService.request() as req">
+  <div class="confirm-box">
+    <p>{{ req.message }}</p>
+    <div class="confirm-actions">
+      <button type="button" class="btn-cancel" (click)="respond(false)">Mégse</button>
+      <button type="button" class="btn-confirm" (click)="respond(true)">Igen</button>
+    </div>
+  </div>
+</div>

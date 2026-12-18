@@ -1,0 +1,367 @@
+.dashboard-container {
+  padding: 2rem;
+  background-color: #f8f9fa;
+  min-height: 100vh;
+}
+
+.content-header h3 {
+  margin: 0;
+  color: #2c3e50;
+}
+
+.description {
+  color: #7f8c8d;
+  margin-top: 0.5rem;
+}
+
+.table-card {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+}
+
+// --- ITT ÁLLÍTJUK BE A NAPTÁR IDŐSÁVAINAK MAGASSÁGÁT ---
+::ng-deep .fc-timegrid-slot {
+  height: 50px !important; // Növeld vagy csökkentsd ezt az értéket (pl. 45px vagy 60px), ha még több/kevesebb hely kell!
+}
+
+// A kiválasztott (vagy a saját/hozzárendelt) orvos rendelési idején kívüli sávot szürkével emeljük ki
+// (lásd updateBusinessHours() az appointments.ts-ben) - ha az orvos megváltoztatja a rendelési idejét,
+// ez a sáv is azonnal, a legutóbb betöltött adatok szerint frissül.
+::ng-deep .fc-non-business {
+  background: repeating-linear-gradient(
+    135deg,
+    #e9ecef,
+    #e9ecef 8px,
+    #f1f3f5 8px,
+    #f1f3f5 16px
+  ) !important;
+}
+
+.error-alert {
+  background-color: #f8d7da;
+  color: #721c24;
+  padding: 1rem;
+  border-radius: 6px;
+  margin-bottom: 1.5rem;
+}
+
+.doctor-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  label {
+    font-weight: 500;
+    color: #34495e;
+    font-size: 0.9rem;
+  }
+
+  .form-control {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    min-width: 220px;
+  }
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  color: #34495e;
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+
+  // Négyzet alakú jelölő a naptár háttér-elszürkítéséhez (rendelési időn kívüli sáv), hogy
+  // vizuálisan megkülönböztethető legyen a kerek, esemény-színeket jelölő pontoktól.
+  .legend-non-business {
+    border-radius: 3px;
+    background-color: #e9ecef;
+    border: 1px solid #ced4da;
+  }
+}
+
+/* JÓVÁHAGYÁSRA VÁRÓ MÓDOSÍTÁSOK PANEL */
+.leave-panel {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+
+  h4 {
+    margin: 0 0 1rem 0;
+    color: #2c3e50;
+  }
+
+  .leave-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      background: #fff8e1;
+      padding: 0.6rem 0.9rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      color: #34495e;
+    }
+
+    .btn-save {
+      background: #2ecc71;
+      color: white;
+      border: none;
+      padding: 0.4rem 0.8rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+
+      &:hover { background: #27ae60; }
+    }
+
+    .btn-remove-leave {
+      background: #e74c3c;
+      color: white;
+      border: none;
+      padding: 0.4rem 0.8rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+
+      &:hover { background: #c0392b; }
+    }
+  }
+}
+
+/* Modális Ablak Stílusai */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+}
+
+.modal-content {
+  background: white;
+  padding: 2rem;
+  border-radius: 8px;
+  width: 450px;
+  max-width: 90%;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  animation: slideDown 0.3s ease-out;
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 1rem;
+
+    h4 { margin: 0; color: #2c3e50; }
+    
+    .close-btn { 
+      background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #7f8c8d; 
+      &:hover { color: #e74c3c; }
+    }
+  }
+
+  .form-group {
+    margin-bottom: 1.2rem;
+    
+    label { 
+      display: block; 
+      margin-bottom: 0.5rem; 
+      font-weight: 500; 
+      font-size: 0.9rem; 
+      color: #34495e; 
+    }
+    
+    input, select {
+      width: 100%;
+      padding: 0.6rem;
+      border: 1px solid #cbd5e0;
+      border-radius: 6px;
+      font-size: 0.95rem;
+
+      &:focus { border-color: #3498db; outline: none; }
+
+      &:disabled {
+        background-color: #f4f6f8;
+        color: #7f8c8d;
+        cursor: not-allowed;
+      }
+    }
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin-top: 2rem;
+
+    .btn-cancel { 
+      background: #ecf0f1; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; color: #2c3e50; font-weight: 500;
+      &:hover { background: #bdc3c7; }
+    }
+    .btn-save { 
+      background: #3498db; color: white; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; font-weight: 500;
+      &:hover { background: #2980b9; }
+    }
+  }
+}
+
+@keyframes slideDown {
+  from { transform: translateY(-20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* --- HOVER EFFEKTUSOK A NAPTÁrhoz --- */
+::ng-deep {
+  /* 1. Üres idősávok: Ha fölé viszed az egeret, finoman elsötétedik és mutatóra vált a kurzor */
+  .fc-timegrid-slot:hover {
+    background-color: #edf2f7 !important;
+    cursor: pointer;
+  }
+
+  /* 2. Meglévő időpontok (események): Kicsit megemelkedik és árnyékot kap */
+  .fc-event {
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+    }
+  }
+
+  /* Az esemény saját tartalma (cím + "ⓘ" ikon), lásd eventContent.
+     FONTOS: szándékosan NEM "fc-event-main-frame" a class neve (az FullCalendar saját belső
+     class-a, flex-direction: column-nal a timeGrid nézetben - ütközés esetén rövid időpontoknál
+     a cím és az ikon egymás alá kerülne, kilógva a doboz aljából). */
+  .clinic-event-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .fc-event-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0; /* enélkül a flex item nem zsugorodna az ellipsis alá, és kilógna a sorból */
+  }
+
+  /* Az orvos szabadnapját jelölő szürke háttér-esemény (display: 'background') a FullCalendar
+     saját alapértelmezése miatt 0.3-as opacitással jelenik meg - ez a HÁTTÉRSZÍNRE és a BENNE LÉVŐ
+     SZÖVEGRE egyaránt vonatkozik, ezért a felirat ("Dr. X nem rendel") szinte olvashatatlanul
+     halvány volt. A hátteret ezért teljesen átlátszatlanná tesszük (ettől még a normál, előtérbeli
+     időpontok továbbra is felette jelennek meg, mivel külön rétegen renderelődnek), a szöveget
+     pedig félkövér, fehér betűkkel emeljük ki a sötétszürke háttéren. */
+  .fc-bg-event {
+    opacity: 1 !important;
+
+    .fc-event-title {
+      font-style: normal;
+      font-weight: 700;
+      color: #fff;
+      white-space: normal;
+    }
+  }
+
+  /* Havi nézet kompakt címkéje (lásd eventContent) - rövid, ikon nélküli, idővel ellátott felirat */
+  .fc-event-month-compact {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+
+  .fc-event-time-compact {
+    font-weight: 600;
+    margin-right: 2px;
+  }
+
+  /* Havi nézet napi "van-e szabad időpont" jelzőcsíkja (lásd buildAvailabilityBadges) */
+  .fc-event-availability-badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-align: center;
+    letter-spacing: 0.2px;
+  }
+
+  /* Páciens adatait megnyitó "ⓘ" ikon staff számára */
+  .info-icon-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.6);
+    }
+  }
+}
+
+/* Páciens adatai popup */
+.patient-info-modal {
+  width: 350px;
+
+  .info-row {
+    margin-bottom: 0.75rem;
+    font-size: 0.95rem;
+    color: #2c3e50;
+  }
+
+  .info-label {
+    font-weight: 600;
+    color: #34495e;
+    margin-right: 0.4rem;
+  }
+}
+.patient-search {
+  margin-bottom: 0.5rem;
+}

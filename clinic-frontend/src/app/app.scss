@@ -1,0 +1,23 @@
+.global-spinner-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 20000;
+  padding: 1rem;
+  pointer-events: none;
+}
+
+.global-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(52, 152, 219, 0.25);
+  border-top-color: #3498db;
+  border-radius: 50%;
+  animation: global-spinner-rotate 0.7s linear infinite;
+}
+
+@keyframes global-spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,148 @@
+<div class="dashboard-container">
+  <main class="dashboard-content">
+    <div class="content-header" style="margin-bottom: 2rem;">
+      <h3>Klinikai Naptár</h3>
+      <p class="description">Időpontok kezelése és áttekintése</p>
+    </div>
+
+    <!-- ORVOS SZŰRŐ: csak az adott orvos időpontjait/szabadnapjait mutatja a naptárban -->
+    <div class="doctor-filter">
+      <label for="doctorFilter">Orvos:</label>
+      <select id="doctorFilter" [(ngModel)]="calendarDoctorFilter" (ngModelChange)="onDoctorFilterChange()" class="form-control">
+        <option value="">Összes orvos</option>
+        <option *ngFor="let doc of doctors" [value]="doc.id">Dr. {{ doc.lastName }} {{ doc.firstName }} ({{ formatWorkingHours(doc) }})</option>
+      </select>
+    </div>
+
+    <!-- Jelmagyarázat a színekhez -->
+    <div class="calendar-legend">
+      <span class="legend-item"><span class="legend-dot" style="background-color:#3498db;"></span>{{ isStaffRole ? 'Foglalt' : 'Saját foglalás' }}</span>
+      <span class="legend-item" *ngIf="!isStaffRole"><span class="legend-dot" style="background-color:#e74c3c;"></span>Más által foglalt</span>
+      <span class="legend-item"><span class="legend-dot" style="background-color:#f39c12;"></span>Módosítás jóváhagyásra vár (foglalt)</span>
+      <span class="legend-item"><span class="legend-dot" style="background-color:#7f8c8d;"></span>Orvos nem rendel (nem foglalható)</span>
+      <span class="legend-item"><span class="legend-dot legend-non-business"></span>Rendelési időn kívül</span>
+    </div>
+
+    <!-- JÓVÁHAGYÁSRA VÁRÓ MÓDOSÍTÁSOK: csak a személyzet láthatja/bírálhatja el -->
+    <div class="leave-panel" *ngIf="isStaffRole && pendingChangeRequests.length">
+      <h4>Jóváhagyásra váró módosítások</h4>
+      <ul class="leave-list">
+        <li *ngFor="let apt of pendingChangeRequests">
+          <span>
+            {{ apt.patient?.lastName }} {{ apt.patient?.firstName }}:
+            {{ apt.startTime | date:'yyyy-MM-dd HH:mm' }} (Dr. {{ apt.doctor?.lastName }} {{ apt.doctor?.firstName }})
+            &rarr;
+            {{ apt.pendingStartTime | date:'yyyy-MM-dd HH:mm' }} (Dr. {{ apt.pendingDoctor?.lastName }} {{ apt.pendingDoctor?.firstName }})
+          </span>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn-save" (click)="approveChange(apt.id)">Jóváhagyás</button>
+            <button class="btn-remove-leave" (click)="rejectChange(apt.id)">Elutasítás</button>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="table-card" style="padding: 1.5rem;">
+      <full-calendar [options]="calendarOptions"></full-calendar>
+    </div>
+  </main>
+</div>
+
+<!-- Felugró Modális Ablak -->
+<div class="modal-overlay" *ngIf="isModalOpen" (click)="closeModal()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <!-- A cím aszerint változik, hogy épp mit csinálunk -->
+      <h4>{{ isEditMode ? 'Időpont módosítása' : 'Új időpont rögzítése' }}</h4>
+      <button class="close-btn" (click)="closeModal()">&times;</button>
+    </div>
+
+    <div class="modal-body">
+
+      <!-- Szétválasztott Dátum és Időpont választó -->
+      <div class="form-group" style="display: flex; gap: 1rem;">
+        <div style="flex: 1;">
+          <label>Dátum:</label>
+          <input type="date" [(ngModel)]="selectedDate" [min]="minBookingDateStr" [max]="maxBookingDateStr" class="form-control">
+        </div>
+
+        <div style="flex: 1;">
+          <label>Időpont:</label>
+          <select [(ngModel)]="selectedTime" class="form-control">
+            <option *ngFor="let time of availableTimes" [value]="time">{{ time }}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Páciens kiválasztása: csak személyzetnek, új foglalásnál (foglalás a páciens nevében) -->
+      <div class="form-group" *ngIf="isStaffRole && !isEditMode">
+        <label>Páciens</label>
+        <input type="text" [(ngModel)]="patientSearch" class="form-control patient-search"
+               placeholder="Keresés név, e-mail vagy TAJ szám alapján...">
+        <select [(ngModel)]="selectedPatientId" class="form-control">
+          <option value="">Válassz pácienst... ({{ filteredPatients.length }} találat)</option>
+          <option *ngFor="let p of filteredPatients" [value]="p.id">
+            {{ p.lastName }} {{ p.firstName }} – {{ p.email }}{{ (!p.phone || !p.tajNumber) ? ' (hiányos profil)' : '' }}
+          </option>
+        </select>
+      </div>
+
+      <!-- Orvos kiválasztása -->
+      <div class="form-group">
+        <label>Orvos</label>
+        <select [(ngModel)]="selectedDoctorId" (ngModelChange)="onModalDoctorChange()" class="form-control">
+          <option value="">Válassz orvost...</option>
+          <option *ngFor="let doc of modalDoctorOptions" [value]="doc.id">
+            Dr. {{ doc.lastName }} {{ doc.firstName }} ({{ formatWorkingHours(doc) }})
+          </option>
+        </select>
+      </div>
+
+      <!-- Szolgáltatás kiválasztása: csak az adott orvoshoz rendelt szolgáltatások (ha van korlátozás rá) -->
+      <div class="form-group">
+        <label>Szolgáltatás</label>
+        <select [(ngModel)]="selectedServiceId" class="form-control">
+          <option value="">Válassz szolgáltatást...</option>
+          <option *ngFor="let srv of servicesForSelectedDoctor" [value]="srv.id">
+            {{ srv.name }}
+          </option>
+        </select>
+      </div>
+
+    </div>
+
+    <div class="modal-footer" style="display: flex; justify-content: space-between;">
+      <!-- Bal oldalon a Törlés gomb (csak ha már meglévő adatot szerkesztünk) -->
+      <div>
+        <button class="btn-cancel" style="background-color: #e74c3c; color: white;" *ngIf="isEditMode" (click)="deleteAppointment()">Törlés</button>
+      </div>
+
+      <!-- Jobb oldalon a megszokott gombok -->
+      <div style="display: flex; gap: 10px;">
+        <button class="btn-cancel" (click)="closeModal()">Mégse</button>
+        <button class="btn-save" (click)="saveAppointment()">{{ isEditMode ? 'Módosítás' : 'Mentés' }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PÁCIENS ADATAI POPUP (staff, az "ⓘ" ikonra kattintva) -->
+<div class="modal-overlay" *ngIf="isPatientInfoModalOpen" (click)="closePatientInfoModal()">
+  <div class="modal-content patient-info-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h4>Páciens adatai</h4>
+      <button class="close-btn" (click)="closePatientInfoModal()">&times;</button>
+    </div>
+
+    <div class="modal-body" *ngIf="selectedPatientInfo">
+      <div class="info-row"><span class="info-label">Név:</span> {{ selectedPatientInfo.lastName }} {{ selectedPatientInfo.firstName }}</div>
+      <div class="info-row"><span class="info-label">E-mail:</span> {{ selectedPatientInfo.email }}</div>
+      <div class="info-row"><span class="info-label">Telefonszám:</span> {{ selectedPatientInfo.phone || '-' }}</div>
+      <div class="info-row"><span class="info-label">TAJ szám:</span> {{ selectedPatientInfo.tajNumber || '-' }}</div>
+    </div>
+
+    <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+      <button class="btn-cancel" (click)="closePatientInfoModal()">Bezárás</button>
+    </div>
+  </div>
+</div>

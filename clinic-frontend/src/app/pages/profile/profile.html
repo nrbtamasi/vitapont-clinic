@@ -1,0 +1,90 @@
+<div class="profile-container" *ngIf="profile">
+  <div class="profile-card">
+    <h2>Saját profil</h2>
+
+    <div *ngIf="errorMessage" class="error-alert">{{ errorMessage }}</div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Vezetéknév</label>
+        <input type="text" [(ngModel)]="profile.lastName">
+      </div>
+
+      <div class="form-group">
+        <label>Keresztnév</label>
+        <input type="text" [(ngModel)]="profile.firstName">
+      </div>
+
+      <div class="form-group">
+        <label>Felhasználónév</label>
+        <input type="text" [(ngModel)]="profile.username">
+      </div>
+
+      <div class="form-group">
+        <label>E-mail</label>
+        <input type="email" [(ngModel)]="profile.email">
+      </div>
+
+      <div class="form-group">
+        <label>Telefonszám</label>
+        <input type="text" [(ngModel)]="profile.phone">
+      </div>
+
+      <div class="form-group">
+        <label>TAJ szám</label>
+        <input type="text" [(ngModel)]="profile.tajNumber">
+      </div>
+
+      <!-- A szerepkör csak megjelenítve, saját maga nem módosíthatja -->
+      <div class="form-group">
+        <label>Szerepkör</label>
+        <input type="text" [value]="profile.role" disabled>
+      </div>
+    </div>
+
+    <div class="profile-actions">
+      <button class="btn-save" (click)="saveProfile()">Mentés</button>
+      <button type="button" class="btn-password" (click)="openPasswordModal()">Jelszó módosítása</button>
+    </div>
+  </div>
+</div>
+
+<div class="profile-container" *ngIf="!profile && errorMessage">
+  <div class="profile-card">
+    <div class="error-alert">{{ errorMessage }}</div>
+  </div>
+</div>
+
+<!-- JELSZÓ MÓDOSÍTÁSA MODAL -->
+<div class="modal-overlay" *ngIf="isPasswordModalOpen" (click)="closePasswordModal()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h4>Jelszó módosítása</h4>
+      <button class="close-btn" (click)="closePasswordModal()">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="passwordError" class="error-alert">{{ passwordError }}</div>
+
+      <div class="form-group">
+        <label>Jelenlegi jelszó</label>
+        <input type="password" [(ngModel)]="passwordForm.currentPassword">
+      </div>
+
+      <div class="form-group">
+        <label>Új jelszó</label>
+        <input type="password" [(ngModel)]="passwordForm.newPassword">
+      </div>
+
+      <div class="form-group">
+        <label>Új jelszó megerősítése</label>
+        <input type="password" [(ngModel)]="passwordForm.confirmPassword">
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-cancel" (click)="closePasswordModal()">Mégse</button>
+      <button class="btn-save" (click)="changePassword()">Mentés</button>
+    </div>
+  </div>
+</div>

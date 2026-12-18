@@ -1,0 +1,120 @@
+<div class="about-page">
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-text">
+      <span class="eyebrow">Magánorvosi rendelő · Budapest</span>
+      <h1>Vita<span class="accent">Pont</span></h1>
+      <p class="tagline">Az egészség – pontosan.</p>
+      <p class="lead">
+        Szakorvosi ellátás várakozás nélkül. Foglaljon időpontot online, pár kattintással,
+        és jöjjön akkor, amikor Önnek kényelmes – mi addigra már várjuk.
+      </p>
+
+      <div class="hero-actions">
+        <ng-container *ngIf="isLoggedIn; else guestActions">
+          <a routerLink="/appointments" class="btn btn-primary">Időpontot foglalok</a>
+          <a routerLink="/profile" class="btn btn-ghost">Profilom</a>
+        </ng-container>
+        <ng-template #guestActions>
+          <a routerLink="/register" class="btn btn-primary">Regisztrálok</a>
+          <a routerLink="/login" class="btn btn-ghost">Már van fiókom</a>
+        </ng-template>
+      </div>
+    </div>
+
+    <!-- Dekoratív "időpont-kártya" illusztráció -->
+    <div class="hero-visual" aria-hidden="true">
+      <div class="mock-card">
+        <div class="logo-badge">
+          <img src="favicon.svg" alt="">
+        </div>
+        <div class="mock-header">
+          <span class="dot"></span> Következő időpontja
+        </div>
+        <div class="mock-time">Kedd, 09:30</div>
+        <div class="mock-doctor">Dr. Kovács Anna · Belgyógyászat</div>
+        <div class="mock-status">✓ Visszaigazolva</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SZÁMOK -->
+  <section class="highlights">
+    <div class="highlight" *ngFor="let h of highlights">
+      <strong>{{ h.value }}</strong>
+      <span>{{ h.label }}</span>
+    </div>
+  </section>
+
+  <!-- MIÉRT MI -->
+  <section class="section">
+    <h2 class="section-title">Miért a VitaPont?</h2>
+    <p class="section-subtitle">Modern rendelő, ahol az Ön ideje is számít.</p>
+
+    <div class="features">
+      <article class="feature" *ngFor="let f of features">
+        <div class="feature-icon" [ngSwitch]="f.icon">
+          <!-- Sztetoszkóp -->
+          <svg *ngSwitchCase="'stethoscope'" viewBox="0 0 24 24"><path d="M6 3v6a4 4 0 0 0 8 0V3M6 3H4m2 0h0m8 0h2M10 13v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></svg>
+          <!-- Óra -->
+          <svg *ngSwitchCase="'clock'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <!-- Pajzs -->
+          <svg *ngSwitchCase="'shield'" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          <!-- Harang -->
+          <svg *ngSwitchCase="'bell'" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        </div>
+        <h3>{{ f.title }}</h3>
+        <p>{{ f.text }}</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- HOGYAN MŰKÖDIK -->
+  <section class="section steps-section">
+    <h2 class="section-title">Három lépés az időpontig</h2>
+    <p class="section-subtitle">Telefonálás és várólista nélkül.</p>
+
+    <ol class="steps">
+      <li class="step" *ngFor="let s of steps; let i = index">
+        <span class="step-number">{{ i + 1 }}</span>
+        <h3>{{ s.title }}</h3>
+        <p>{{ s.text }}</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ELÉRHETŐSÉG -->
+  <section class="section contact">
+    <div class="contact-card">
+      <h3>Rendelési idő</h3>
+      <ul class="hours">
+        <li><span>Hétfő – Péntek</span><span>08:00 – 18:00</span></li>
+        <li><span>Szombat – Vasárnap</span><span class="closed">Zárva</span></li>
+      </ul>
+      <p class="note">Az egyes orvosok rendelési ideje a foglalási naptárban látható.</p>
+    </div>
+
+    <div class="contact-card">
+      <h3>Elérhetőség</h3>
+      <ul class="contact-list">
+        <li>📍 1054 Budapest, Egészség utca 12.</li>
+        <li>📞 +36 1 234 5678</li>
+        <li>✉️ info&#64;vitapont.hu</li>
+      </ul>
+    </div>
+
+    <div class="contact-card cta-card">
+      <h3>Készen áll?</h3>
+      <p>Foglalja le első időpontját most – kevesebb mint egy perc.</p>
+      <a [routerLink]="isLoggedIn ? '/appointments' : '/register'" class="btn btn-light">
+        {{ isLoggedIn ? 'Időpontot foglalok' : 'Kezdjük el' }}
+      </a>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>© {{ year }} VitaPont Magánrendelő</span>
+    <span>Az egészség – pontosan.</span>
+  </footer>
+</div>

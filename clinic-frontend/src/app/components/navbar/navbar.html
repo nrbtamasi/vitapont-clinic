@@ -1,0 +1,60 @@
+<nav class="navbar">
+  <div class="navbar-brand">
+    <a routerLink="/about" class="brand-link">
+      <img src="favicon.svg" alt="" class="brand-logo">
+      <span class="brand-text">Vita<span class="brand-accent">Pont</span></span>
+    </a>
+  </div>
+  
+  <!-- Asztali nézetben vízszintes menü; mobilon (768px alatt) a hamburger gombbal lenyitható panel -->
+  <ul class="navbar-nav" [class.open]="isMenuOpen" (click)="onMenuClick($event)">
+    <!-- A Bemutatkozás publikus, bárki látja, be nem jelentkezve is -->
+    <li><a routerLink="/about" routerLinkActive="active">Bemutatkozás</a></li>
+
+    <!-- Ezek a menüpontok csak bejelentkezve érhetők el, ezért be nem jelentkezve ne is jelenjenek meg -->
+    <li *ngIf="isLoggedIn && currentUserRole !== 'patient'"><a routerLink="/dashboard" class="nav-item" routerLinkActive="active">Vezérlőpult</a></li>
+    <li *ngIf="isLoggedIn"><a routerLink="/appointments" routerLinkActive="active">Időpontok</a></li>
+    <li *ngIf="isLoggedIn"><a routerLink="/profile" routerLinkActive="active">Profilom</a></li>
+
+    <!-- Mobilon a ki-/bejelentkezés gomb is a lenyíló menübe kerül (asztali nézetben rejtett) -->
+    <li class="mobile-auth">
+      <button *ngIf="isLoggedIn" class="btn-logout" (click)="logout()">Kijelentkezés</button>
+      <a *ngIf="!isLoggedIn" routerLink="/login" class="btn-login">Bejelentkezés</a>
+    </li>
+  </ul>
+
+  <div class="navbar-actions">
+    <!-- ÉRTESÍTÉSEK (harang ikon) -->
+    <div class="notifications-wrapper" *ngIf="isLoggedIn" (click)="stopClosing($event)">
+      <button type="button" class="btn-bell" (click)="toggleNotifications()" title="Értesítések">
+        🔔
+        <span class="badge-count" *ngIf="unreadCount > 0">{{ unreadCount > 9 ? '9+' : unreadCount }}</span>
+      </button>
+
+      <div class="notifications-dropdown" *ngIf="isNotificationsOpen">
+        <div class="dropdown-header">
+          <span>Értesítések</span>
+          <button type="button" class="btn-mark-all" *ngIf="unreadCount > 0" (click)="markAllRead()">Mind olvasott</button>
+        </div>
+
+        <ul class="notifications-list" *ngIf="notifications.length; else noNotifications">
+          <li *ngFor="let n of notifications" [ngClass]="{'unread': !n.isRead}" (click)="markRead(n)">
+            {{ n.message }}
+          </li>
+        </ul>
+        <ng-template #noNotifications>
+          <p class="empty-text">Nincs még értesítésed.</p>
+        </ng-template>
+      </div>
+    </div>
+
+    <button *ngIf="isLoggedIn" class="btn-logout desktop-auth" (click)="logout()">Kijelentkezés</button>
+    <a *ngIf="!isLoggedIn" routerLink="/login" class="btn-login desktop-auth">Bejelentkezés</a>
+
+    <!-- Hamburger gomb: csak mobilon látszik -->
+    <button type="button" class="btn-menu" (click)="toggleMenu($event)"
+            [attr.aria-expanded]="isMenuOpen" aria-label="Menü megnyitása">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>

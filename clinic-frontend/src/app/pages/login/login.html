@@ -1,0 +1,29 @@
+<div class="login-container">
+  <div class="login-card">
+    <div class="logo-area">
+      <img src="favicon.svg" alt="" class="logo-icon">
+      <h2>Vita<span class="logo-accent">Pont</span></h2>
+      <p>Magánrendelő · Bejelentkezés</p>
+    </div>
+    
+    <div *ngIf="errorMessage" class="error-alert">
+      {{ errorMessage }}
+    </div>
+
+    <div class="form-group">
+      <label>Email cím</label>
+      <!-- Itt a módosítás: (keyup.enter)="onLogin()" -->
+      <input type="email" [(ngModel)]="email" (keyup.enter)="onLogin()" placeholder="pelda@clinic.hu" />
+    </div>
+
+    <div class="form-group">
+      <label>Jelszó</label>
+      <!-- És itt is: (keyup.enter)="onLogin()" -->
+      <input type="password" [(ngModel)]="password" (keyup.enter)="onLogin()" placeholder="••••••••" />
+    </div>
+
+    <button (click)="onLogin()" class="btn-primary">Bejelentkezés</button>
+
+    <a routerLink="/register" class="btn-secondary">Regisztráció</a>
+  </div>
+</div>

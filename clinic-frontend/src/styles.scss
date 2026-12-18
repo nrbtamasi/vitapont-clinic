@@ -1,0 +1,15 @@
+/* You can add global styles to this file, and also import other style files */
+
+/* A böngésző alapértelmezett 8px-es margója ne keretezze be az oldalakat */
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+}
+
+/* Az űrlapelemek alapból nem öröklik a betűtípust */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}

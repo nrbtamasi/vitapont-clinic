@@ -1,0 +1,519 @@
+// VitaPont arculati színek (a navbar sötétkékjéhez igazítva)
+$navy: #2c3e50;
+$blue: #3498db;
+$teal: #1abc9c;
+$text: #2c3e50;
+$muted: #6b7c8f;
+$surface: #ffffff;
+$soft: #f4f8fb;
+
+:host {
+  display: block;
+  background: $soft;
+  min-height: calc(100vh - 60px);
+}
+
+.about-page {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 0;
+  color: $text;
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+}
+
+// ---------- Gombok ----------
+.btn {
+  display: inline-block;
+  padding: 0.8rem 1.6rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.btn-primary {
+  background: $teal;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(26, 188, 156, 0.35);
+
+  &:hover {
+    background: #17a689;
+    box-shadow: 0 8px 22px rgba(26, 188, 156, 0.45);
+  }
+}
+
+.btn-ghost {
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+.btn-light {
+  background: #fff;
+  color: $navy;
+
+  &:hover {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+  }
+}
+
+// ---------- Hero ----------
+.hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 2rem;
+  align-items: center;
+  padding: 3.5rem 3rem;
+  border-radius: 24px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 85% 15%, rgba(26, 188, 156, 0.35), transparent 45%),
+    linear-gradient(135deg, $navy 0%, #2380bf 100%);
+  box-shadow: 0 20px 40px rgba(44, 62, 80, 0.25);
+
+  // Halvány dekoratív kör a háttérben
+  &::after {
+    content: '';
+    position: absolute;
+    width: 380px;
+    height: 380px;
+    right: -120px;
+    bottom: -160px;
+    border-radius: 50%;
+    border: 40px solid rgba(255, 255, 255, 0.06);
+    pointer-events: none;
+  }
+}
+
+.eyebrow {
+  display: inline-block;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  margin: 1rem 0 0.25rem;
+  font-size: 4rem;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+
+  .accent {
+    color: $teal;
+  }
+}
+
+.tagline {
+  margin: 0 0 1.25rem;
+  font-size: 1.5rem;
+  font-weight: 300;
+  opacity: 0.95;
+}
+
+.lead {
+  max-width: 34rem;
+  margin: 0 0 2rem;
+  font-size: 1.1rem;
+  line-height: 1.6;
+  opacity: 0.85;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.hero-visual {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 260px;
+  z-index: 1;
+}
+
+.logo-badge {
+  position: absolute;
+  top: -38px;
+  right: -30px;
+  width: 76px;
+  height: 76px;
+  padding: 8px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(6px);
+  transform: rotate(8deg);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+
+  img {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+}
+
+.mock-card {
+  position: relative;
+  width: 280px;
+  padding: 1.4rem 1.5rem;
+  border-radius: 18px;
+  background: $surface;
+  color: $text;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+  transform: rotate(-3deg);
+
+  .mock-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: $muted;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: $teal;
+  }
+
+  .mock-time {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 1.8rem;
+    font-weight: 700;
+  }
+
+  .mock-doctor {
+    color: $muted;
+    font-size: 0.95rem;
+  }
+
+  .mock-status {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(26, 188, 156, 0.12);
+    color: #148f77;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+}
+
+// ---------- Számok ----------
+.highlights {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: -2rem 2rem 0;
+  border-radius: 18px;
+  background: $surface;
+  box-shadow: 0 10px 30px rgba(44, 62, 80, 0.1);
+
+  .highlight {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.4rem 1rem;
+    text-align: center;
+
+    & + .highlight {
+      border-left: 1px solid #edf1f5;
+    }
+
+    strong {
+      font-size: 1.6rem;
+      color: $blue;
+    }
+
+    span {
+      color: $muted;
+      font-size: 0.9rem;
+    }
+  }
+}
+
+// ---------- Szekciók ----------
+.section {
+  margin-top: 4rem;
+}
+
+.section-title {
+  margin: 0;
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.section-subtitle {
+  margin: 0.5rem 0 2rem;
+  text-align: center;
+  color: $muted;
+  font-size: 1.05rem;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+}
+
+.feature {
+  padding: 1.75rem;
+  border-radius: 18px;
+  background: $surface;
+  border: 1px solid #e8eef4;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 30px rgba(44, 62, 80, 0.1);
+  }
+
+  h3 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: 0;
+    color: $muted;
+    line-height: 1.6;
+  }
+}
+
+.feature-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(52, 152, 219, 0.15), rgba(26, 188, 156, 0.2));
+
+  svg {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: $blue;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+// ---------- Lépések ----------
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  counter-reset: none;
+}
+
+.step {
+  position: relative;
+  padding: 2rem 1.75rem 1.75rem;
+  border-radius: 18px;
+  background: $surface;
+  border: 1px solid #e8eef4;
+
+  h3 {
+    margin: 1rem 0 0.5rem;
+  }
+
+  p {
+    margin: 0;
+    color: $muted;
+    line-height: 1.6;
+  }
+}
+
+.step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, $blue, $teal);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.2rem;
+  box-shadow: 0 6px 14px rgba(52, 152, 219, 0.35);
+}
+
+// ---------- Elérhetőség ----------
+.contact {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+.contact-card {
+  padding: 1.75rem;
+  border-radius: 18px;
+  background: $surface;
+  border: 1px solid #e8eef4;
+
+  h3 {
+    margin: 0 0 1rem;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .note {
+    margin: 1rem 0 0;
+    color: $muted;
+    font-size: 0.9rem;
+  }
+}
+
+.hours li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.6rem 0;
+  border-bottom: 1px dashed #e1e8ef;
+
+  span:last-child {
+    font-weight: 600;
+  }
+
+  .closed {
+    color: #c0392b;
+  }
+}
+
+.contact-list li {
+  padding: 0.45rem 0;
+  color: $text;
+}
+
+.cta-card {
+  color: #fff;
+  border: none;
+  background: linear-gradient(135deg, $blue, $teal);
+
+  p {
+    margin: 0 0 1.5rem;
+    opacity: 0.9;
+    line-height: 1.5;
+  }
+}
+
+// ---------- Lábléc ----------
+.footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 4rem;
+  padding: 1.5rem 0 2rem;
+  border-top: 1px solid #e1e8ef;
+  color: $muted;
+  font-size: 0.9rem;
+}
+
+// ---------- Reszponzív ----------
+@media (max-width: 1100px) {
+  .features {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .about-page {
+    padding: 1rem 1rem 0;
+  }
+
+  .features {
+    grid-template-columns: 1fr;
+  }
+
+  .hero {
+    padding: 2rem 1.25rem 2.5rem;
+    border-radius: 18px;
+
+    > * {
+      min-width: 0;
+    }
+  }
+
+  .hero h1 {
+    font-size: 2.6rem;
+  }
+
+  .tagline {
+    font-size: 1.25rem;
+  }
+
+  .hero-visual {
+    min-height: 200px;
+  }
+
+  .mock-card {
+    width: 100%;
+    max-width: 260px;
+    transform: none;
+  }
+
+  .logo-badge {
+    width: 60px;
+    height: 60px;
+    top: -26px;
+    right: -8px;
+  }
+
+  .highlights {
+    margin: 1rem 0 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 2.5rem 1.75rem;
+  }
+
+  .hero h1 {
+    font-size: 3rem;
+  }
+
+  .highlights {
+    grid-template-columns: repeat(2, 1fr);
+    margin: 1.5rem 0 0;
+
+    .highlight:nth-child(3) {
+      border-left: none;
+    }
+  }
+
+  .steps,
+  .contact {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,23 @@
+# Függőségek és build-kimenetek (a projektek saját .gitignore-ja mellett, biztonság kedvéért)
+node_modules/
+dist/
+.angular/
+
+# Titkos kulcsok / környezeti beállítások - csak a .env.example kerül verziókezelésbe
+.env
+.env.*
+!.env.example
+
+# Helyi, nem a projekthez tartozó fájlok
+Szakdolgozat.docx
+Todo.txt
+backendstart.bat
+_debug*
+
+# Rendszer- és szerkesztőfájlok
+.DS_Store
+Thumbs.db
+*.log
+
+# TypeScript inkrementális build-gyorsítótár
+*.tsbuildinfo

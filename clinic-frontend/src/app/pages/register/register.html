@@ -1,0 +1,46 @@
+<div class="login-container">
+  <div class="login-card">
+    <div class="logo-area">
+      <img src="favicon.svg" alt="" class="logo-icon">
+      <h2>Vita<span class="logo-accent">Pont</span></h2>
+      <p>Magánrendelő · Regisztráció</p>
+    </div>
+
+    <div *ngIf="errorMessage" class="error-alert">
+      {{ errorMessage }}
+    </div>
+
+    <div *ngIf="successMessage" class="success-alert">
+      {{ successMessage }}
+    </div>
+
+    <div class="form-group">
+      <label>Vezetéknév</label>
+      <input type="text" [(ngModel)]="lastName" (keyup.enter)="onRegister()" placeholder="Kovács" />
+    </div>
+
+    <div class="form-group">
+      <label>Keresztnév</label>
+      <input type="text" [(ngModel)]="firstName" (keyup.enter)="onRegister()" placeholder="János" />
+    </div>
+
+    <div class="form-group">
+      <label>Felhasználónév</label>
+      <input type="text" [(ngModel)]="username" (keyup.enter)="onRegister()" placeholder="kovacsjanos" />
+    </div>
+
+    <div class="form-group">
+      <label>Email cím</label>
+      <input type="email" [(ngModel)]="email" (keyup.enter)="onRegister()" placeholder="pelda@email.hu" />
+    </div>
+
+    <div class="form-group">
+      <label>Jelszó</label>
+      <input type="password" [(ngModel)]="password" (keyup.enter)="onRegister()" placeholder="••••••••" />
+    </div>
+
+    <button (click)="onRegister()" class="btn-primary">Regisztráció</button>
+
+    <a routerLink="/login" class="back-to-login">Már van fiókod? Jelentkezz be!</a>
+  </div>
+</div>
