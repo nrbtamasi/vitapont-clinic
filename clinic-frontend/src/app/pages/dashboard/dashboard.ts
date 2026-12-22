@@ -13,10 +13,10 @@ import { ConfirmService } from '../../services/confirm.service';
   styleUrl: './dashboard.scss'
 })
 export class DashboardComponent implements OnInit {
-  // Eredeti változó, ezt használja a HTML
+  // A táblázatban megjelenő (szűrt) felhasználók
   users: any[] = [];
 
-  // ÚJ VÁLTOZÓK A KERESŐHÖZ:
+  // Kereső a felhasználói listához
   allUsers: any[] = []; // Itt tároljuk az összes letöltött usert
   searchTerm: string = ''; // Ide van kötve a keresőmező
 
@@ -275,7 +275,7 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  // ÚJ FÜGGVÉNY: Ezt hívja meg a keresőmező, ha gépelsz bele
+  // A keresőmező minden módosításakor lefut
   filterUsers() {
     const term = this.searchTerm.toLowerCase().trim();
 
@@ -330,8 +330,7 @@ export class DashboardComponent implements OnInit {
   saveUser() {
     if (!this.selectedUser) return;
 
-    // Ügyeljünk rá, hogy a backend végpontod (PATCH) pontosan milyen kulcsokat vár!
-    // Ha camelCase-t küld ki (firstName), valószínűleg a fogadásnál is azt várja.
+    // A backend UpdateUserDto-ja camelCase mezőneveket vár; ismeretlen mezőt 400-zal utasít el
     const payload: any = {
       username: this.selectedUser.username,
       email: this.selectedUser.email,

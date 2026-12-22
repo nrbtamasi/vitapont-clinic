@@ -42,7 +42,7 @@ import { DB_SESSION_TIMEZONE_OPTIONS } from './common/time.util';
     UsersModule,
     ServicesModule,
     AppointmentsModule,
-    AuthModule, // Ezt a modult a CLI automatikusan generálta és tette ide
+    AuthModule,
     DoctorLeaveModule,
     DoctorServicesModule,
     DoctorAssistantsModule,

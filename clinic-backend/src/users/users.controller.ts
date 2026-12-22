@@ -39,7 +39,7 @@ export class UsersController {
     return created;
   }
 
-  @UseGuards(AuthGuard('jwt')) // EZ A LAKAT!
+  @UseGuards(AuthGuard('jwt'))
   @Get()
   findAll(@Request() req: any, @Query('role') role?: string) {
     // A teljes/szűretlen felhasználólista (dashboard) csak a személyzetnek szól.

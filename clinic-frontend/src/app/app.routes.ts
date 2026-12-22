@@ -5,8 +5,6 @@ import { DashboardComponent } from './pages/dashboard/dashboard';
 import { Appointments } from './pages/appointments/appointments';
 import { ProfileComponent } from './pages/profile/profile';
 import { authGuard, staffGuard } from './auth-guard';
-
-// 1. LÉPÉS: Importáld be az új komponenst! (Ellenőrizd, hogy jó-e az elérési út)
 import { AboutComponent } from './pages/about/about';
 
 export const routes: Routes = [

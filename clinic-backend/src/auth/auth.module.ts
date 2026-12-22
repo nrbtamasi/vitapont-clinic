@@ -6,7 +6,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { DoctorAssistantsModule } from '../doctor-assistants/doctor-assistants.module';
-import { JwtStrategy } from './jwt.strategy'; // EZT ADD HOZZÁ FELÜLRE
+import { JwtStrategy } from './jwt.strategy';
 
 @Module({
   imports: [
@@ -24,6 +24,6 @@ import { JwtStrategy } from './jwt.strategy'; // EZT ADD HOZZÁ FELÜLRE
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy], // ITT BŐVÜLT A PROVIDERS TÖMB
+  providers: [AuthService, JwtStrategy],
 })
 export class AuthModule {}
