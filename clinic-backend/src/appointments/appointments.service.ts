@@ -1,6 +1,6 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import { Appointment } from './entities/appointment.entity';
@@ -10,6 +10,10 @@ import { DoctorLeaveService } from '../doctor-leave/doctor-leave.service';
 import { DoctorServicesService } from '../doctor-services/doctor-services.service';
 import { DoctorAssistantsService } from '../doctor-assistants/doctor-assistants.service';
 import { NotificationsService } from '../notifications/notifications.service';
+
+// Postgres hibakód az EXCLUDE megkötés megsértésére (lásd AppointmentOverlapExclusion migráció)
+const EXCLUSION_VIOLATION = '23P01';
+const OVERLAP_MESSAGE = 'A választott orvos ebben az időpontban már foglalt (vagy a vizsgálat belelógna egy másik foglalásba)!';
 
 @Injectable()
 export class AppointmentsService {
@@ -35,13 +39,14 @@ export class AppointmentsService {
     createAppointmentDto.endTime = endTime.toISOString();
     await this.assertDoctorAvailable(createAppointmentDto.doctorId, createAppointmentDto.startTime, endTime);
     await this.assertServiceAllowed(createAppointmentDto.doctorId, createAppointmentDto.serviceId);
+    await this.assertNoOverlap(createAppointmentDto.doctorId, createAppointmentDto.startTime, endTime);
     if (options.bookedByStaff) {
       await this.assertBookablePatient(createAppointmentDto.patientId!);
     } else if (createAppointmentDto.patientId) {
       await this.assertPatientProfileComplete(createAppointmentDto.patientId);
     }
     const newAppointment = this.appointmentsRepository.create(createAppointmentDto);
-    const saved = await this.appointmentsRepository.save(newAppointment);
+    const saved = await this.withOverlapGuard(this.appointmentsRepository.save(newAppointment));
 
     if (options.bookedByStaff) {
       await this.notificationsService.notify(
@@ -72,6 +77,46 @@ export class AppointmentsService {
       timeZone: 'Europe/Budapest',
       year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
     });
+  }
+
+  // Ütközésvizsgálat (dupla foglalás ellen): az orvosnak a [start, end) sávban nem lehet másik, nem lemondott
+  // időpontja - sem érvényes, sem jóváhagyásra váró (pending) módosításként kért. Ugyanaz a szabály, mint
+  // a frontend checkOverlap-jében, de itt a szerver kényszeríti ki, így közvetlen API-hívással sem kerülhető meg.
+  // excludeAppointmentId: módosításnál/jóváhagyásnál a módosított időpont önmagával nem ütközik.
+  private async assertNoOverlap(doctorId: number, startTime: string | Date, endTime: string | Date, excludeAppointmentId?: number) {
+    // Date objektumként adjuk át, hogy a "timestamp" (időzóna nélküli) oszlophoz ugyanúgy, helyi időként
+    // hasonlítson, ahogy a TypeORM mentéskor tárolja
+    const params = { doctorId, start: new Date(startTime), end: new Date(endTime), cancelled: 'CANCELLED' };
+    const query = this.appointmentsRepository
+      .createQueryBuilder('a')
+      .where('a.status <> :cancelled', params)
+      .andWhere(
+        new Brackets((qb) => {
+          qb.where('a.doctor_id = :doctorId AND a.start_time < :end AND a.end_time > :start', params).orWhere(
+            'a.pending_doctor_id = :doctorId AND a.pending_start_time < :end AND a.pending_end_time > :start',
+            params,
+          );
+        }),
+      );
+    if (excludeAppointmentId) {
+      query.andWhere('a.id <> :excludeAppointmentId', { excludeAppointmentId });
+    }
+    if ((await query.getCount()) > 0) {
+      throw new ConflictException(OVERLAP_MESSAGE);
+    }
+  }
+
+  // Versenyhelyzet esetén (két egyidejű foglalás ugyanarra a sávra) a fenti ellenőrzés mindkét kérésnél
+  // átmehet - ilyenkor az adatbázis EXCLUDE megkötése utasítja el a másodikat, amit itt 409-re fordítunk.
+  private async withOverlapGuard<T>(operation: Promise<T>): Promise<T> {
+    try {
+      return await operation;
+    } catch (err: any) {
+      if (err?.code === EXCLUSION_VIOLATION || err?.driverError?.code === EXCLUSION_VIOLATION) {
+        throw new ConflictException(OVERLAP_MESSAGE);
+      }
+      throw err;
+    }
   }
 
   // Az időpont vége = kezdés + a szolgáltatás időtartama. Így a vége nem kerülhet a kezdés elé, és a
@@ -151,8 +196,9 @@ export class AppointmentsService {
       updateAppointmentDto.endTime = effectiveEnd.toISOString();
       await this.assertDoctorAvailable(effectiveDoctorId, effectiveStart, effectiveEnd);
       await this.assertServiceAllowed(effectiveDoctorId, effectiveServiceId);
+      await this.assertNoOverlap(effectiveDoctorId, effectiveStart, effectiveEnd, id);
     }
-    await this.appointmentsRepository.update(id, updateAppointmentDto);
+    await this.withOverlapGuard(this.appointmentsRepository.update(id, updateAppointmentDto));
     return this.findOne(id);
   }
 
@@ -176,6 +222,7 @@ export class AppointmentsService {
     const effectiveEnd = await this.computeEndTime(effectiveServiceId, effectiveStart);
     await this.assertDoctorAvailable(effectiveDoctorId, effectiveStart, effectiveEnd);
     await this.assertServiceAllowed(effectiveDoctorId, effectiveServiceId);
+    await this.assertNoOverlap(effectiveDoctorId, effectiveStart, effectiveEnd, id);
 
     await this.appointmentsRepository.update(id, {
       pendingDoctorId: effectiveDoctorId,
@@ -212,8 +259,10 @@ export class AppointmentsService {
     if (current.pendingServiceId) {
       await this.assertServiceAllowed(current.pendingDoctorId!, current.pendingServiceId);
     }
+    // Időközben (pl. a személyzet által) foglalt sáv esetén a kérés nem hagyható jóvá
+    await this.assertNoOverlap(current.pendingDoctorId!, current.pendingStartTime, current.pendingEndTime!, id);
 
-    await this.appointmentsRepository.update(id, {
+    await this.withOverlapGuard(this.appointmentsRepository.update(id, {
       doctorId: current.pendingDoctorId!,
       serviceId: current.pendingServiceId!,
       startTime: current.pendingStartTime,
@@ -222,7 +271,7 @@ export class AppointmentsService {
       pendingServiceId: null,
       pendingStartTime: null,
       pendingEndTime: null,
-    });
+    }));
 
     await this.notificationsService.notify(current.patientId, 'Az időpont-módosítási kérésedet jóváhagyták.');
 
