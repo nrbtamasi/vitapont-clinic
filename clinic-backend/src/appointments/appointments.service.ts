@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, Not, Repository } from 'typeorm';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import { Appointment } from './entities/appointment.entity';
@@ -340,13 +340,44 @@ export class AppointmentsService {
     }
   }
 
-  async remove(id: number) {
-    await this.appointmentsRepository.delete(id);
-    return { message: `A(z) ${id}. azonosítójú időpont sikeresen törölve lett.` };
+  // Lemondás fizikai törlés helyett (soft delete): a sor CANCELLED státusszal megmarad, rögzítve, hogy ki
+  // és mikor mondta le. A lemondott időpont sávja újra foglalható (az ütközésvizsgálat és az adatbázis
+  // EXCLUDE megkötése is kihagyja), a naptárban és a statisztikában pedig már nem jelenik meg.
+  async cancel(id: number, actor: { id: number; role: string }) {
+    const current = await this.findOne(id);
+    if (!current) {
+      throw new BadRequestException('Az időpont nem található.');
+    }
+    if (current.status === 'CANCELLED') {
+      throw new BadRequestException('Ez az időpont már le van mondva.');
+    }
+
+    await this.appointmentsRepository.update(id, {
+      status: 'CANCELLED',
+      cancelledAt: new Date(),
+      cancelledById: actor.id,
+      // Egy esetleges függőben lévő módosítási kérés is okafogyottá válik
+      pendingDoctorId: null,
+      pendingServiceId: null,
+      pendingStartTime: null,
+      pendingEndTime: null,
+    });
+
+    // A másik felet értesítjük: ha a személyzet mondta le, a pácienst; ha a páciens, az orvost és asszisztens(eit)
+    const when = this.formatDateTime(current.startTime);
+    if (actor.role?.toLowerCase() === 'patient') {
+      await this.notifyDoctorAndAssistants(current.doctorId, `Egy páciens lemondta a(z) ${when} időpontját.`);
+    } else {
+      await this.notificationsService.notify(current.patientId, `A(z) ${when} időpontodat lemondták.`);
+    }
+
+    return { message: 'Az időpont lemondva.' };
   }
 
   async findAll(viewer?: { id: number; role: string }) {
     const appointments = await this.appointmentsRepository.find({
+      // A lemondott időpontok nem jelennek meg a naptárban (az adatbázisban viszont megmaradnak)
+      where: { status: Not('CANCELLED') },
       // Új TypeORM szintaxis: objektumként adjuk meg, true értékekkel
       relations: {
         patient: true,

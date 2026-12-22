@@ -113,6 +113,21 @@ export class DashboardComponent implements OnInit {
   // STATISZTIKA
   stats: any = null;
 
+  // MŰVELETI NAPLÓ (csak admin)
+  auditLogs: any[] = [];
+  private readonly auditActionLabels: Record<string, string> = {
+    APPOINTMENT_CREATED: 'Időpont foglalása',
+    APPOINTMENT_UPDATED: 'Időpont módosítása',
+    APPOINTMENT_CHANGE_REQUESTED: 'Módosítási kérés',
+    APPOINTMENT_CHANGE_APPROVED: 'Módosítás jóváhagyása',
+    APPOINTMENT_CHANGE_REJECTED: 'Módosítás elutasítása',
+    APPOINTMENT_CANCELLED: 'Időpont lemondása',
+    USER_CREATED: 'Felhasználó létrehozása',
+    USER_UPDATED: 'Felhasználó módosítása',
+    USER_DELETED: 'Felhasználó törlése',
+    USER_PASSWORD_RESET: 'Jelszó visszaállítása',
+  };
+
   ngOnInit() {
     this.decodeUserFromToken();
     this.fetchUsers();
@@ -122,6 +137,39 @@ export class DashboardComponent implements OnInit {
     this.fetchDoctorServiceMappings();
     this.fetchDoctorAssistantMappings();
     this.fetchStats();
+    if (this.isAdmin) {
+      this.fetchAuditLogs();
+    }
+  }
+
+  fetchAuditLogs() {
+    this.http.get<any[]>('http://localhost:3000/audit-logs?limit=100').subscribe({
+      next: (data) => {
+        this.auditLogs = data;
+        this.cdr.detectChanges();
+      },
+      error: (err) => console.error('Hiba a műveleti napló betöltésekor:', err)
+    });
+  }
+
+  auditActionLabel(action: string): string {
+    return this.auditActionLabels[action] || action;
+  }
+
+  // Rövid, olvasható összefoglaló a napló "details" mezőjéből (módosított mezők, időpont)
+  auditDetails(log: any): string {
+    const d = log.details || {};
+    const parts: string[] = [];
+    if (d.changedFields?.length) {
+      parts.push('Mezők: ' + d.changedFields.join(', '));
+    }
+    if (d.startTime) {
+      parts.push('Időpont: ' + new Date(d.startTime).toLocaleString('hu-HU', { dateStyle: 'short', timeStyle: 'short' }));
+    }
+    if (d.role) {
+      parts.push('Szerepkör: ' + d.role);
+    }
+    return parts.join(' · ') || '–';
   }
 
   fetchStats() {

@@ -14,6 +14,10 @@
         <div class="stat-label">Közelgő időpont</div>
       </div>
       <div class="stat-card">
+        <div class="stat-value">{{ stats.cancelledCount ?? 0 }}</div>
+        <div class="stat-label">Lemondott időpont</div>
+      </div>
+      <div class="stat-card">
         <div class="stat-value">{{ stats.estimatedRevenue | number:'1.0-0' }} Ft</div>
         <div class="stat-label">Becsült bevétel</div>
       </div>
@@ -460,6 +464,38 @@
           <button class="btn-remove-leave" (click)="unassignAssistant(mapping)">Leválasztás</button>
         </li>
       </ul>
+    </div>
+  </ng-container>
+
+  <!-- MŰVELETI NAPLÓ (csak admin): ki, mikor, mit módosított. Érzékeny adat (pl. TAJ szám) nem kerül bele,
+       a módosított adatoknál csak a mezők neve látszik. -->
+  <ng-container *ngIf="isAdmin">
+    <h2 class="section-title">Műveleti napló</h2>
+    <p class="hint-text">A legutóbbi 100 művelet. A naplóba csak azonosítók és a módosított mezők neve kerül, személyes adat (pl. TAJ szám) nem.</p>
+    <div class="table-scroll-container">
+      <table class="user-table">
+        <thead>
+          <tr>
+            <th>Időpont</th>
+            <th>Végrehajtó</th>
+            <th>Művelet</th>
+            <th>Érintett</th>
+            <th>Részletek</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let log of auditLogs">
+            <td>{{ log.createdAt | date:'yyyy.MM.dd. HH:mm' }}</td>
+            <td>{{ log.actor ? log.actor.lastName + ' ' + log.actor.firstName : '–' }}</td>
+            <td>{{ auditActionLabel(log.action) }}</td>
+            <td>{{ log.entityType === 'user' ? 'Felhasználó' : 'Időpont' }} #{{ log.entityId }}</td>
+            <td>{{ auditDetails(log) }}</td>
+          </tr>
+          <tr *ngIf="!auditLogs.length">
+            <td colspan="5">Még nincs naplóbejegyzés.</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </ng-container>
 </div>

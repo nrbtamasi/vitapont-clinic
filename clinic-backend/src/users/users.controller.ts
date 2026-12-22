@@ -7,23 +7,36 @@ import { UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { assertStaff } from '../common/assert-staff.util';
+import { AuditLogService } from '../audit-log/audit-log.service';
 
 @ApiTags('users')
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly auditLog: AuditLogService,
+  ) {}
+
+  // A naplóba csak a módosított mezők NEVE kerül, az értékük nem (adattakarékosság: pl. TAJ szám)
+  private changedFieldNames(dto: object): string[] {
+    return Object.entries(dto)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+  }
 
   @UseGuards(AuthGuard('jwt')) // Csak a személyzet hozhat létre új felhasználót (pl. a vezérlőpultból)
   @Post()
-  create(@Request() req: any, @Body() createUserDto: CreateUserDto) {
+  async create(@Request() req: any, @Body() createUserDto: CreateUserDto) {
     assertStaff(req, 'Nincs jogosultságod felhasználót létrehozni!');
     // A user_role mezőt csak ADMIN adhatja meg; más személyzetnél mindig PATIENT lesz belőle.
     // Az orvos-asszisztens hozzárendelés a /doctor-assistants végponton keresztül történik.
     if (req.user.role?.toLowerCase() !== 'admin') {
       delete (createUserDto as any).role;
     }
-    return this.usersService.create(createUserDto);
+    const created = await this.usersService.create(createUserDto);
+    await this.auditLog.record(req.user.userId, 'USER_CREATED', 'user', created.id, { role: created.role });
+    return created;
   }
 
   @UseGuards(AuthGuard('jwt')) // EZ A LAKAT!
@@ -97,7 +110,9 @@ export class UsersController {
           throw new ForbiddenException('Saját magadat nem tilthatod le!');
         }
       }
-      return this.usersService.update(id, updateUserDto);
+      const updated = await this.usersService.update(id, updateUserDto);
+      await this.auditLog.record(req.user.userId, 'USER_UPDATED', 'user', id, { changedFields: this.changedFieldNames(updateUserDto) });
+      return updated;
     }
 
     if (target.role?.toUpperCase() !== 'PATIENT') {
@@ -106,31 +121,38 @@ export class UsersController {
     // Engedélylista: a nem admin személyzet ennyit írhat át egy páciensnél (a többi mezőt - pl. a
     // frontend által a teljes űrlappal együtt visszaküldött role-t - figyelmen kívül hagyjuk)
     const { username, email, firstName, lastName, phone, tajNumber, isBlocked } = updateUserDto;
-    return this.usersService.update(id, { username, email, firstName, lastName, phone, tajNumber, isBlocked });
+    const allowed = { username, email, firstName, lastName, phone, tajNumber, isBlocked };
+    const updated = await this.usersService.update(id, allowed);
+    await this.auditLog.record(req.user.userId, 'USER_UPDATED', 'user', id, { changedFields: this.changedFieldNames(allowed) });
+    return updated;
   }
 
   // Jelszó-visszaállítás a vezérlőpultról: kizárólag ADMIN teheti meg, mivel ez a felhasználó
   // korábbi jelszavának ismerete nélkül, bárki fiókjához hozzáférést biztosít.
   @UseGuards(AuthGuard('jwt'))
   @Patch(':id/password')
-  resetPassword(@Request() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: ResetPasswordDto) {
+  async resetPassword(@Request() req: any, @Param('id', ParseIntPipe) id: number, @Body() body: ResetPasswordDto) {
     if (req.user.role?.toLowerCase() !== 'admin') {
       throw new ForbiddenException('Csak adminisztrátor állíthatja vissza más felhasználó jelszavát.');
     }
-    return this.usersService.resetPassword(id, body.newPassword);
+    const result = await this.usersService.resetPassword(id, body.newPassword);
+    await this.auditLog.record(req.user.userId, 'USER_PASSWORD_RESET', 'user', id);
+    return result;
   }
 
   // Felhasználó törlése: kizárólag ADMIN, és saját magát nem törölheti. Ha a felhasználóhoz időpontok
   // tartoznak, a törlés nem lehetséges (az egészségügyi előzmények megőrzendők) - ilyenkor tiltani kell.
   @UseGuards(AuthGuard('jwt'))
   @Delete(':id')
-  remove(@Request() req: any, @Param('id', ParseIntPipe) id: number) {
+  async remove(@Request() req: any, @Param('id', ParseIntPipe) id: number) {
     if (req.user.role?.toLowerCase() !== 'admin') {
       throw new ForbiddenException('Felhasználót csak adminisztrátor törölhet!');
     }
     if (id === Number(req.user.userId)) {
       throw new ForbiddenException('Saját magadat nem törölheted!');
     }
-    return this.usersService.remove(id);
+    const result = await this.usersService.remove(id);
+    await this.auditLog.record(req.user.userId, 'USER_DELETED', 'user', id);
+    return result;
   }
 }

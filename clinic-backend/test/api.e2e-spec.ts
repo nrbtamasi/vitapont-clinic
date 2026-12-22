@@ -13,6 +13,7 @@ import { UsersService } from '../src/users/users.service';
 import { AppointmentsController } from '../src/appointments/appointments.controller';
 import { AppointmentsService } from '../src/appointments/appointments.service';
 import { DoctorAssistantsService } from '../src/doctor-assistants/doctor-assistants.service';
+import { AuditLogService } from '../src/audit-log/audit-log.service';
 
 // HTTP-szintű integrációs teszt: egy valódi Nest alkalmazáson keresztül, valódi HTTP kérésekkel
 // ellenőrizzük, hogy a JWT-hitelesítés, a globális ValidationPipe és a kontrollerek jogosultsági
@@ -50,6 +51,7 @@ describe('API (HTTP integrációs teszt)', () => {
         { provide: UsersService, useValue: usersService },
         { provide: AppointmentsService, useValue: appointmentsService },
         { provide: AuthService, useValue: authService },
+        { provide: AuditLogService, useValue: { record: jest.fn() } },
         { provide: DoctorAssistantsService, useValue: { getDoctorIdsForAssistant: jest.fn().mockResolvedValue([2]) } },
       ],
     }).compile();

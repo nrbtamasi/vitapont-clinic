@@ -12,6 +12,8 @@ import { DoctorServicesModule } from './doctor-services/doctor-services.module';
 import { DoctorAssistantsModule } from './doctor-assistants/doctor-assistants.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { StatsModule } from './stats/stats.module';
+import { AuditLogModule } from './audit-log/audit-log.module';
+import { DB_SESSION_TIMEZONE_OPTIONS } from './common/time.util';
 
 @Module({
   imports: [
@@ -33,6 +35,7 @@ import { StatsModule } from './stats/stats.module';
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_DATABASE'),
         autoLoadEntities: true,
+        extra: DB_SESSION_TIMEZONE_OPTIONS, // a DB session is magyar időben (lásd time.util.ts)
         synchronize: false, // NAGYON FONTOS: false legyen, a séma migrációkkal van kezelve (lásd src/migrations)
       }),
     }),
@@ -45,6 +48,7 @@ import { StatsModule } from './stats/stats.module';
     DoctorAssistantsModule,
     NotificationsModule,
     StatsModule,
+    AuditLogModule,
   ],
   controllers: [],
   providers: [

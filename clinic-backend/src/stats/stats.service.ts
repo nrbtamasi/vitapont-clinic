@@ -28,7 +28,8 @@ export class StatsService {
     }
 
     const baseQb = () => {
-      const qb = this.appointmentsRepository.createQueryBuilder('a');
+      // A lemondott időpontok nem számítanak bele sem a darabszámokba, sem a becsült bevételbe
+      const qb = this.appointmentsRepository.createQueryBuilder('a').where("a.status <> 'CANCELLED'");
       if (doctorIds?.length) {
         qb.andWhere('a.doctorId IN (:...doctorIds)', { doctorIds });
       }
@@ -36,6 +37,11 @@ export class StatsService {
     };
 
     const totalAppointments = await baseQb().getCount();
+    const cancelledQb = this.appointmentsRepository.createQueryBuilder('a').where("a.status = 'CANCELLED'");
+    if (doctorIds?.length) {
+      cancelledQb.andWhere('a.doctorId IN (:...doctorIds)', { doctorIds });
+    }
+    const cancelledCount = await cancelledQb.getCount();
     const upcomingCount = await baseQb().andWhere('a.startTime >= :now', { now: new Date() }).getCount();
 
     // "Az utóbbi napokban" - a trailing 14 napos ablakot nézzük, a mai nap végéig bezárólag.
@@ -91,6 +97,7 @@ export class StatsService {
       scope: doctorIds?.length ? 'own' : 'all',
       totalAppointments,
       upcomingCount,
+      cancelledCount,
       estimatedRevenue: Number(revenueRaw?.total || 0),
       dailyCounts: dailyRaw.map((r: any) => ({ date: r.date, count: Number(r.count) })),
       byService: byServiceRaw.map((r: any) => ({ name: r.name || 'Ismeretlen', count: Number(r.count) })),

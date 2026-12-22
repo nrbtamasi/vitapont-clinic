@@ -27,6 +27,11 @@ export function clinicDateTimeParts(value: string | Date): { date: string; time:
   };
 }
 
+// Az adatbázis-kapcsolat (session) időzónája: az adatbázis oldali now() / CURRENT_TIMESTAMP alapértékek
+// (pl. created_at) is magyar idő szerint kerüljenek a "timestamp" oszlopokba, akkor is, ha maga a
+// PostgreSQL szerver UTC-ben fut (pl. a Docker image alapértelmezése).
+export const DB_SESSION_TIMEZONE_OPTIONS = { options: `-c timezone=${CLINIC_TIME_ZONE}` };
+
 // A szerver folyamat időzónájának rögzítése. Az adatbázis "timestamp" (időzóna nélküli) oszlopaiba a
 // TypeORM/pg a folyamat helyi idejében írja az időpontokat, ezért ennek mindig a rendelő időzónájának
 // kell lennie - különben például egy UTC-ben futó felhőszerveren minden időpont 1-2 órával elcsúszna.

@@ -1,6 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 
-// FIGYELEM: Ellenőrizd, hogy a te projektedben is pontosan ezen az útvonalon és ezen a néven vannak-e ezek az entitások!
 import { User } from '../../users/entities/user.entity';
 import { Service } from '../../services/entities/service.entity';
 
@@ -36,8 +35,18 @@ export class Appointment {
   @Column({ name: 'end_time', type: 'timestamp' })
   endTime: Date;
 
+  // BOOKED: érvényes foglalás; CANCELLED: lemondva (a sor megmarad, lásd cancelledAt/cancelledById);
+  // COMPLETED: az enumban szerepel, a jelenlegi munkafolyamat még nem használja
   @Column({ default: 'BOOKED' })
   status: string;
+
+  // Lemondás (soft delete): mikor és ki mondta le az időpontot. Fizikai törlés helyett ezt rögzítjük,
+  // hogy az egészségügyi előzmények visszakereshetők maradjanak.
+  @Column({ name: 'cancelled_at', type: 'timestamp', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({ name: 'cancelled_by_id', type: 'int', nullable: true })
+  cancelledById: number | null;
 
   @Column({ name: 'created_at', type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;

@@ -16,6 +16,7 @@ const appointmentOfDoctor2 = { id: 10, patientId: 5, doctorId: 2, startTime: new
 
 describe('AppointmentsController jogosultságok', () => {
   let service: any;
+  let auditLog: any;
   let controller: AppointmentsController;
 
   beforeEach(() => {
@@ -28,7 +29,8 @@ describe('AppointmentsController jogosultságok', () => {
       approvePendingChange: jest.fn().mockResolvedValue({}),
       rejectPendingChange: jest.fn().mockResolvedValue({}),
     };
-    controller = new AppointmentsController(service);
+    auditLog = { record: jest.fn() };
+    controller = new AppointmentsController(service, auditLog);
   });
 
   afterEach(() => jest.useRealTimers());
@@ -39,12 +41,12 @@ describe('AppointmentsController jogosultságok', () => {
       expect(service.create.mock.calls[0][0].patientId).toBe(5);
     });
 
-    it('a személyzetnek kötelező pácienst választania', () => {
-      expect(() => controller.create(DOCTOR_2, { doctorId: 2, serviceId: 1, startTime: FUTURE })).toThrow(BadRequestException);
+    it('a személyzetnek kötelező pácienst választania', async () => {
+      await expect(controller.create(DOCTOR_2, { doctorId: 2, serviceId: 1, startTime: FUTURE })).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('orvos nem foglalhat másik orvoshoz', () => {
-      expect(() => controller.create(DOCTOR_2, { patientId: 5, doctorId: 12, serviceId: 1, startTime: FUTURE })).toThrow(ForbiddenException);
+    it('orvos nem foglalhat másik orvoshoz', async () => {
+      await expect(controller.create(DOCTOR_2, { patientId: 5, doctorId: 12, serviceId: 1, startTime: FUTURE })).rejects.toBeInstanceOf(ForbiddenException);
     });
 
     it('asszisztens a hozzá rendelt orvoshoz foglalhat, a páciens nevében', async () => {
@@ -52,8 +54,34 @@ describe('AppointmentsController jogosultságok', () => {
       expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ patientId: 5, doctorId: 2 }), { bookedByStaff: true });
     });
 
-    it('asszisztens nem foglalhat olyan orvoshoz, akihez nincs hozzárendelve', () => {
-      expect(() => controller.create(ASSISTANT_OF_2, { patientId: 5, doctorId: 12, serviceId: 1, startTime: FUTURE })).toThrow(ForbiddenException);
+    it('asszisztens nem foglalhat olyan orvoshoz, akihez nincs hozzárendelve', async () => {
+      await expect(controller.create(ASSISTANT_OF_2, { patientId: 5, doctorId: 12, serviceId: 1, startTime: FUTURE })).rejects.toBeInstanceOf(ForbiddenException);
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('a sikeres foglalás a műveleti naplóba kerül, a foglaló személyével', async () => {
+      service.create.mockResolvedValue({ id: 77, patientId: 5, doctorId: 2, startTime: FUTURE });
+      await controller.create(ASSISTANT_OF_2, { patientId: 5, doctorId: 2, serviceId: 1, startTime: FUTURE });
+      expect(auditLog.record).toHaveBeenCalledWith(4, 'APPOINTMENT_CREATED', 'appointment', 77, expect.objectContaining({ patientId: 5 }));
+    });
+  });
+
+  describe('lemondás (törlés helyett)', () => {
+    it('a DELETE lemondja az időpontot (nem törli), és naplózza', async () => {
+      await controller.remove(PATIENT_5, '10');
+      expect(service.cancel).toHaveBeenCalledWith(10, { id: 5, role: 'PATIENT' });
+      expect(auditLog.record).toHaveBeenCalledWith(5, 'APPOINTMENT_CANCELLED', 'appointment', 10, expect.any(Object));
+    });
+
+    it('lemondott időpont nem módosítható és nem mondható le újra', async () => {
+      service.findOne.mockResolvedValue({ ...appointmentOfDoctor2, status: 'CANCELLED' });
+      await expect(controller.update(ADMIN, '10', { startTime: FUTURE })).rejects.toThrow('le van mondva');
+      await expect(controller.remove(ADMIN, '10')).rejects.toThrow('le van mondva');
+      expect(service.cancel).not.toHaveBeenCalled();
+    });
+
+    it('más orvos időpontját orvos nem mondhatja le', async () => {
+      await expect(controller.remove(DOCTOR_12, '10')).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 

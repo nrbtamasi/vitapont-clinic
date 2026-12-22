@@ -6,16 +6,30 @@ import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import { clinicDateTimeParts } from '../common/time.util';
+import { AuditLogService } from '../audit-log/audit-log.service';
 
 @ApiTags('appointments')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt')) // Minden időpont-végpont csak bejelentkezve érhető el
 @Controller('appointments')
 export class AppointmentsController {
-  constructor(private readonly appointmentsService: AppointmentsService) {}
+  constructor(
+    private readonly appointmentsService: AppointmentsService,
+    private readonly auditLog: AuditLogService,
+  ) {}
 
   @Post()
-  create(@Request() req: any, @Body() createAppointmentDto: CreateAppointmentDto) {
+  async create(@Request() req: any, @Body() createAppointmentDto: CreateAppointmentDto) {
+    const created = await this.createForRole(req, createAppointmentDto);
+    await this.auditLog.record(req.user.userId, 'APPOINTMENT_CREATED', 'appointment', created.id, {
+      patientId: created.patientId,
+      doctorId: created.doctorId,
+      startTime: created.startTime,
+    });
+    return created;
+  }
+
+  private createForRole(req: any, createAppointmentDto: CreateAppointmentDto) {
     // A frontend (HTML <select>) mindig stringként küldi a doctorId/serviceId-t;
     // számmá alakítjuk, különben az adatbázis-egyezések (pl. orvos-szolgáltatás ellenőrzés) hibásan sosem találnak.
     this.normalizeNumericFields(createAppointmentDto);
@@ -61,9 +75,13 @@ export class AppointmentsController {
     }
   }
 
-  // Meglévő időpont kezelése: a patient a sajátját, a személyzet csak a kezelt orvos(ok) időpontjait
-  private assertCanAccessAppointment(req: any, appointment: { patientId: number; doctorId: number } | null) {
+  // Meglévő időpont kezelése: a patient a sajátját, a személyzet csak a kezelt orvos(ok) időpontjait.
+  // Lemondott időpont már nem módosítható / nem mondható le újra.
+  private assertCanAccessAppointment(req: any, appointment: { patientId: number; doctorId: number; status?: string } | null) {
     this.assertOwnershipOrStaff(req, appointment);
+    if (appointment!.status === 'CANCELLED') {
+      throw new BadRequestException('Ez az időpont le van mondva, már nem módosítható.');
+    }
     if (req.user.role?.toLowerCase() !== 'patient') {
       this.assertCanManageDoctor(req, appointment!.doctorId, 'Csak a saját (hozzád rendelt) orvos időpontjait kezelheted!');
     }
@@ -94,15 +112,29 @@ export class AppointmentsController {
       this.assertCanManageDoctor(req, updateAppointmentDto.doctorId, 'Ehhez az orvoshoz nincs jogosultságod áthelyezni az időpontot!');
     }
     // Patient módosítási kérése staff jóváhagyásáig "pending" marad; staff módosítása azonnal érvénybe lép.
-    return this.appointmentsService.update(+id, updateAppointmentDto, req.user.role);
+    const isPatient = req.user.role?.toLowerCase() === 'patient';
+    const result = await this.appointmentsService.update(+id, updateAppointmentDto, req.user.role);
+    await this.auditLog.record(req.user.userId, isPatient ? 'APPOINTMENT_CHANGE_REQUESTED' : 'APPOINTMENT_UPDATED', 'appointment', +id, {
+      changedFields: Object.keys(updateAppointmentDto).filter((key) => (updateAppointmentDto as any)[key] !== undefined),
+      startTime: updateAppointmentDto.startTime,
+      doctorId: updateAppointmentDto.doctorId,
+    });
+    return result;
   }
 
+  // Lemondás: fizikai törlés helyett CANCELLED státusz (lásd AppointmentsService.cancel)
   @Delete(':id')
   async remove(@Request() req: any, @Param('id') id: string) {
     const appointment = await this.appointmentsService.findOne(+id);
     this.assertCanAccessAppointment(req, appointment);
     this.assertNotToday(appointment);
-    return this.appointmentsService.remove(+id);
+    const result = await this.appointmentsService.cancel(+id, { id: req.user.userId, role: req.user.role });
+    await this.auditLog.record(req.user.userId, 'APPOINTMENT_CANCELLED', 'appointment', +id, {
+      patientId: appointment!.patientId,
+      doctorId: appointment!.doctorId,
+      startTime: appointment!.startTime,
+    });
+    return result;
   }
 
   // Staff (admin/doctor/assistant) jóváhagyja a patient által kért módosítást: a javasolt adatok lépnek életbe.
@@ -110,14 +142,18 @@ export class AppointmentsController {
   @Post(':id/approve')
   async approve(@Request() req: any, @Param('id') id: string) {
     await this.assertCanReview(req, +id);
-    return this.appointmentsService.approvePendingChange(+id);
+    const result = await this.appointmentsService.approvePendingChange(+id);
+    await this.auditLog.record(req.user.userId, 'APPOINTMENT_CHANGE_APPROVED', 'appointment', +id, { startTime: result?.startTime });
+    return result;
   }
 
   // Staff elutasítja a kért módosítást: az eredeti időpont marad érvényben.
   @Post(':id/reject')
   async reject(@Request() req: any, @Param('id') id: string) {
     await this.assertCanReview(req, +id);
-    return this.appointmentsService.rejectPendingChange(+id);
+    const result = await this.appointmentsService.rejectPendingChange(+id);
+    await this.auditLog.record(req.user.userId, 'APPOINTMENT_CHANGE_REJECTED', 'appointment', +id);
+    return result;
   }
 
   // Jóváhagyás/elutasítás jogosultsága: patient soha; a személyzet csak a kezelt orvos(ok) időpontjaihoz.

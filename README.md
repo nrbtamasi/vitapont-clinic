@@ -58,7 +58,7 @@ Minden demó fiók jelszava: **`Demo1234!`**
 1. **Páciensként** (`toth.peter@example.com`): az *Időpontok* oldalon foglalj egy szabad sávot. A naptár csak a saját foglalásaidat mutatja névvel, a többit „Foglalt”-ként. Módosítsd az egyik időpontodat: a kérés jóváhagyásra vár, addig az eredeti időpont marad érvényben.
 2. **Asszisztensként** (`nagy.eszter@vitapont.hu`): a harang ikonnál értesítés jelzi a módosítási kérést. Az *Időpontok* oldalon hagyd jóvá vagy utasítsd el. Foglalj időpontot egy páciens nevében (a foglalási ablakban páciens is választható), majd a *Vezérlőpulton* nézd meg a statisztikát.
 3. **Orvosként** (`szabo.gabor@vitapont.hu`): a *Vezérlőpulton* állíts be szabadnapot. Egy másik orvos időpontjára kattintva az csak megtekinthető, nem szerkeszthető.
-4. **Adminként** (`admin@vitapont.hu`): felhasználók, szolgáltatások, orvos-szolgáltatás és orvos-asszisztens hozzárendelések kezelése, felhasználó tiltása, jelszó-visszaállítás.
+4. **Adminként** (`admin@vitapont.hu`): felhasználók, szolgáltatások, orvos-szolgáltatás és orvos-asszisztens hozzárendelések kezelése, felhasználó tiltása, jelszó-visszaállítás. A vezérlőpult alján a *Műveleti napló* mutatja, ki mit módosított.
 
 ---
 
@@ -69,19 +69,21 @@ A jogosultságokat a backend minden végponton ellenőrzi, nem csak a felület r
 | Szerepkör | Mit tehet |
 |---|---|
 | **Páciens** | Regisztrál, időpontot foglal magának; módosítást kérhet (ez a személyzet jóváhagyásáig függőben marad), saját profilját és jelszavát kezeli |
-| **Orvos** | Saját időpontjait kezeli (foglalás páciens nevében, módosítás, törlés, kérések elbírálása); saját szabadnapjait, szolgáltatásait és asszisztenseit állítja be |
+| **Orvos** | Saját időpontjait kezeli (foglalás páciens nevében, módosítás, lemondás, kérések elbírálása); páciensek személyes adatait (pl. TAJ szám) módosíthatja, munkatársakét nem; saját szabadnapjait, szolgáltatásait és asszisztenseit állítja be |
 | **Asszisztens** | Ugyanezt teheti a hozzá rendelt orvos(ok) nevében – egy asszisztens több orvoshoz, egy orvoshoz több asszisztens is tartozhat |
-| **Admin** | Mindent kezel: felhasználók, szerepkörök, szolgáltatások, hozzárendelések, tiltás, jelszó-visszaállítás |
+| **Admin** | Mindent kezel: felhasználók (törlés csak neki engedett), szerepkörök, rendelési idők, szolgáltatások, hozzárendelések, tiltás, jelszó-visszaállítás, műveleti napló |
 
 ## Főbb funkciók
 
-- **Foglalási szabályok:** múltbeli és 1 évnél távolabbi időpont tiltása, ütközésvizsgálat, orvosi szabadnap és egyedi rendelési idő, orvos–szolgáltatás hozzárendelés, kitöltött páciensprofil (telefon, TAJ szám)
+- **Foglalási szabályok:** múltbeli és 1 évnél távolabbi időpont tiltása, ütközésvizsgálat a szerveren és adatbázis-szinten (PostgreSQL `EXCLUDE` megkötés, egyidejű foglalásoknál is), a vizsgálat vége sem nyúlhat túl a rendelési időn, orvosi szabadnap és egyedi rendelési idő, orvos–szolgáltatás hozzárendelés, kitöltött páciensprofil (telefon, TAJ szám)
 - **Jóváhagyási munkafolyamat:** a páciens módosítási kérését az orvos vagy az asszisztense bírálja el
 - **Foglalás a páciens nevében:** az orvos és az asszisztens (pl. telefonos bejelentkezésnél) páciensválasztóval foglalhat, a páciens értesítést kap
 - **Naptár** (FullCalendar) heti, napi és havi nézettel; a rendelési időn kívüli sávok és a szabadnapok jelölve, havi nézetben „van-e még szabad időpont” jelzés
+- **Lemondás törlés helyett:** a lemondott időpont lemondott státusszal megmarad (ki és mikor mondta le), a sávja újra foglalható
+- **Műveleti napló:** ki, mikor, mit módosított – adattakarékosan, csak azonosítókkal és mezőnevekkel (TAJ szám, telefonszám nem kerül bele)
 - **Értesítések** (harang ikon) minden fontos változásról
 - **Statisztika** a vezérlőpulton: foglalások száma, becsült bevétel, top szolgáltatások és orvosok
-- **Biztonság:** bcrypt jelszó-hash, JWT a `.env`-ből olvasott kulccsal, tiltott fiók azonnali kizárása már kiadott tokennel is, rate limiting a bejelentkezésen és a regisztráción, kis- és nagybetű-független, egyedi e-mail címek
+- **Biztonság:** szerveroldali bemenet-validáció (ismeretlen mezőt tartalmazó kérés elutasítva), bcrypt jelszó-hash, JWT a `.env`-ből olvasott kulccsal, tiltott fiók azonnali kizárása és szerepkör-változás azonnali érvényesülése már kiadott tokennel is, rate limiting a bejelentkezésen és a regisztráción, kis- és nagybetű-független, egyedi e-mail címek
 - **Reszponzív felület**, mobilon lenyíló menüvel
 - **Verziózott adatbázis-séma** TypeORM migrációkkal
 

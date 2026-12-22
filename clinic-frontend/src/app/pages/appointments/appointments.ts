@@ -904,14 +904,16 @@ export class Appointments implements OnInit {
   async deleteAppointment() {
     if (!this.selectedAppointmentId) return;
 
-    if (await this.confirmService.ask('Biztosan törölni szeretnéd ezt az időpontot? Ezt nem lehet visszavonni.')) {
+    // Lemondás: a backend nem törli fizikailag az időpontot, hanem "lemondott" státuszra állítja
+    if (await this.confirmService.ask('Biztosan le szeretnéd mondani ezt az időpontot? A lemondás nem vonható vissza.')) {
       this.http.delete(`http://localhost:3000/appointments/${this.selectedAppointmentId}`).subscribe({
         next: () => {
           this.closeModal();
           this.fetchAppointments();
+          this.toast.success('Az időpont lemondva.');
         },
         error: (err) => {
-          this.errorMessage = 'Hiba történt a törlés során.';
+          this.errorMessage = err?.error?.message || 'Hiba történt a lemondás során.';
           this.toast.error(this.errorMessage);
           this.cdr.detectChanges();
         }

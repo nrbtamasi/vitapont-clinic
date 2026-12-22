@@ -215,6 +215,36 @@ describe('AppointmentsService', () => {
     });
   });
 
+  describe('lemondás (soft delete)', () => {
+    it('nem törli a sort, hanem CANCELLED státuszra állítja, rögzítve ki és mikor mondta le', async () => {
+      appointmentsRepository.findOneBy.mockResolvedValue({ id: 9, patientId: 3, doctorId: 2, status: 'BOOKED', startTime: tomorrowAt(10, 0) });
+      await service.cancel(9, { id: 4, role: 'ASSISTANT' });
+      expect(appointmentsRepository.delete).not.toHaveBeenCalled();
+      expect(appointmentsRepository.update).toHaveBeenCalledWith(9, expect.objectContaining({
+        status: 'CANCELLED', cancelledById: 4, cancelledAt: expect.any(Date), pendingStartTime: null,
+      }));
+    });
+
+    it('a személyzet lemondásáról a pácienst, a páciensééről az orvost értesíti', async () => {
+      appointmentsRepository.findOneBy.mockResolvedValue({ id: 9, patientId: 3, doctorId: 2, status: 'BOOKED', startTime: tomorrowAt(10, 0) });
+      await service.cancel(9, { id: 4, role: 'ASSISTANT' });
+      expect(notificationsService.notify).toHaveBeenCalledWith(3, expect.stringContaining('lemondták'));
+      await service.cancel(9, { id: 3, role: 'PATIENT' });
+      expect(notificationsService.notifyMany).toHaveBeenCalledWith([2], expect.stringContaining('lemondta'));
+    });
+
+    it('már lemondott időpont nem mondható le újra', async () => {
+      appointmentsRepository.findOneBy.mockResolvedValue({ id: 9, status: 'CANCELLED' });
+      await expect(service.cancel(9, { id: 1, role: 'ADMIN' })).rejects.toThrow('már le van mondva');
+    });
+
+    it('a naptár listájából kimaradnak a lemondott időpontok', async () => {
+      appointmentsRepository.find.mockResolvedValue([]);
+      await service.findAll({ id: 1, role: 'ADMIN' });
+      expect(appointmentsRepository.find.mock.calls[0][0].where.status).toBeDefined();
+    });
+  });
+
   describe('approvePendingChange', () => {
     it('hibát dob, ha nincs jóváhagyásra váró módosítás', async () => {
       appointmentsRepository.findOneBy.mockResolvedValue({ id: 5, pendingStartTime: null });

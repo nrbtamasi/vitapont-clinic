@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import * as dotenv from 'dotenv';
-import { pinProcessTimeZone } from './common/time.util';
+import { DB_SESSION_TIMEZONE_OPTIONS, pinProcessTimeZone } from './common/time.util';
 
 dotenv.config();
 // Migrációk és seed is a rendelő időzónájában dolgozzanak (lásd time.util.ts)
@@ -19,5 +19,6 @@ export default new DataSource({
   database: process.env.DB_DATABASE || 'clinic_db',
   entities: [__dirname + '/**/*.entity{.ts,.js}'],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
+  extra: DB_SESSION_TIMEZONE_OPTIONS,
   synchronize: false,
 });

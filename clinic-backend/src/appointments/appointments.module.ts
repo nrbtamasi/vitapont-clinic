@@ -9,6 +9,7 @@ import { DoctorServicesModule } from '../doctor-services/doctor-services.module'
 import { DoctorAssistantsModule } from '../doctor-assistants/doctor-assistants.module';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     DoctorAssistantsModule,
     UsersModule,
     NotificationsModule,
+    AuditLogModule,
   ],
   controllers: [AppointmentsController],
   providers: [AppointmentsService],

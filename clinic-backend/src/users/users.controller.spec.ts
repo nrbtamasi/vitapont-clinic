@@ -11,6 +11,7 @@ const PATIENT = req(5, 'PATIENT');
 
 describe('UsersController jogosultságok', () => {
   let usersService: any;
+  let auditLog: any;
   let controller: UsersController;
   const users: Record<number, any> = {
     1: { id: 1, role: 'ADMIN' },
@@ -26,7 +27,8 @@ describe('UsersController jogosultságok', () => {
       remove: jest.fn().mockResolvedValue({}),
       resetPassword: jest.fn().mockResolvedValue({}),
     };
-    controller = new UsersController(usersService);
+    auditLog = { record: jest.fn() };
+    controller = new UsersController(usersService, auditLog);
   });
 
   describe('PATCH /users/:id', () => {
@@ -69,31 +71,38 @@ describe('UsersController jogosultságok', () => {
   });
 
   describe('DELETE /users/:id', () => {
-    it('orvos és asszisztens nem törölhet felhasználót', () => {
-      expect(() => controller.remove(DOCTOR, 5)).toThrow(ForbiddenException);
-      expect(() => controller.remove(ASSISTANT, 1)).toThrow(ForbiddenException);
+    it('orvos és asszisztens nem törölhet felhasználót', async () => {
+      await expect(controller.remove(DOCTOR, 5)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(controller.remove(ASSISTANT, 1)).rejects.toBeInstanceOf(ForbiddenException);
       expect(usersService.remove).not.toHaveBeenCalled();
     });
 
-    it('admin nem törölheti saját magát', () => {
-      expect(() => controller.remove(ADMIN, 1)).toThrow('Saját magadat nem törölheted');
+    it('admin nem törölheti saját magát', async () => {
+      await expect(controller.remove(ADMIN, 1)).rejects.toThrow('Saját magadat nem törölheted');
     });
 
-    it('admin törölhet más felhasználót', async () => {
+    it('admin törölhet más felhasználót, és ez a műveleti naplóba kerül', async () => {
       await controller.remove(ADMIN, 5);
       expect(usersService.remove).toHaveBeenCalledWith(5);
+      expect(auditLog.record).toHaveBeenCalledWith(1, 'USER_DELETED', 'user', 5);
     });
   });
 
-  it('jelszót visszaállítani csak admin tud', () => {
-    expect(() => controller.resetPassword(DOCTOR, 5, { newPassword: 'UjJelszo123' })).toThrow(ForbiddenException);
-    controller.resetPassword(ADMIN, 5, { newPassword: 'UjJelszo123' });
+  it('jelszót visszaállítani csak admin tud', async () => {
+    await expect(controller.resetPassword(DOCTOR, 5, { newPassword: 'UjJelszo123' })).rejects.toBeInstanceOf(ForbiddenException);
+    await controller.resetPassword(ADMIN, 5, { newPassword: 'UjJelszo123' });
     expect(usersService.resetPassword).toHaveBeenCalledWith(5, 'UjJelszo123');
   });
 
-  it('nem admin személyzet által létrehozott felhasználó mindig páciens lesz', () => {
-    usersService.create = jest.fn();
-    controller.create(DOCTOR, { username: 'x', email: 'x@example.com', password: 'Jelszo123', firstName: 'X', lastName: 'Y', role: 'ADMIN' });
+  it('nem admin személyzet által létrehozott felhasználó mindig páciens lesz', async () => {
+    usersService.create = jest.fn().mockResolvedValue({ id: 9, role: 'PATIENT' });
+    await controller.create(DOCTOR, { username: 'x', email: 'x@example.com', password: 'Jelszo123', firstName: 'X', lastName: 'Y', role: 'ADMIN' });
     expect(usersService.create.mock.calls[0][0].role).toBeUndefined();
+  });
+
+  it('a naplóba csak a módosított mezők neve kerül, az értékük (pl. TAJ szám) nem', async () => {
+    await controller.update(DOCTOR, 5, { tajNumber: '123456789', phone: '+36301234567' });
+    expect(auditLog.record).toHaveBeenCalledWith(2, 'USER_UPDATED', 'user', 5, { changedFields: ['phone', 'tajNumber'] });
+    expect(JSON.stringify(auditLog.record.mock.calls)).not.toContain('123456789');
   });
 });
