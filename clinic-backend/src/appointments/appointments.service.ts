@@ -10,6 +10,7 @@ import { DoctorLeaveService } from '../doctor-leave/doctor-leave.service';
 import { DoctorServicesService } from '../doctor-services/doctor-services.service';
 import { DoctorAssistantsService } from '../doctor-assistants/doctor-assistants.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CLINIC_TIME_ZONE, clinicDateTimeParts } from '../common/time.util';
 
 // Postgres hibakód az EXCLUDE megkötés megsértésére (lásd AppointmentOverlapExclusion migráció)
 const EXCLUSION_VIOLATION = '23P01';
@@ -74,7 +75,7 @@ export class AppointmentsService {
   // Értesítésekhez: "2026. 12. 21. 09:30" formátum, magyar időzónában
   private formatDateTime(value: string | Date): string {
     return new Date(value).toLocaleString('hu-HU', {
-      timeZone: 'Europe/Budapest',
+      timeZone: CLINIC_TIME_ZONE,
       year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
     });
   }
@@ -302,13 +303,10 @@ export class AppointmentsService {
   // Az adott orvos az adott napon nincs-e szabadságra jelentve, és a kért időpont (kezdete ÉS vége)
   // beleesik-e az orvos saját rendelési idejébe (ha nincs egyedileg beállítva, 08:00-18:00 érvényes).
   private async assertDoctorAvailable(doctorId: number, startTime: string | Date, endTime: string | Date) {
-    // Helyi (nem UTC) dátum/idő mezőkből számolunk, hogy elkerüljük az időzóna-eltolódásból adódó
-    // hibás napra/órára illesztést (lásd a hónap-nézeti "van szabad időpont" jelzésnél talált hasonló hibát).
-    const start = new Date(startTime);
-    const year = start.getFullYear();
-    const month = (start.getMonth() + 1).toString().padStart(2, '0');
-    const day = start.getDate().toString().padStart(2, '0');
-    const dateStr = `${year}-${month}-${day}`;
+    // A nap és az óra magyar idő szerint (lásd common/time.util.ts), a szerver időzónájától függetlenül
+    const start = clinicDateTimeParts(startTime);
+    const end = clinicDateTimeParts(endTime);
+    const dateStr = start.date;
 
     const onLeave = await this.doctorLeaveService.isDoctorOnLeave(doctorId, dateStr);
     if (onLeave) {
@@ -318,9 +316,7 @@ export class AppointmentsService {
     const doctor = await this.usersService.findOne(doctorId);
     const workStart = doctor?.workStartTime || '08:00';
     const workEnd = doctor?.workEndTime || '18:00';
-    const hh = start.getHours().toString().padStart(2, '0');
-    const mm = start.getMinutes().toString().padStart(2, '0');
-    const timeStr = `${hh}:${mm}`;
+    const timeStr = start.time;
     if (timeStr < workStart || timeStr >= workEnd) {
       throw new BadRequestException(
         `A választott orvos rendelési ideje ${workStart}-${workEnd}, ezen kívül nem foglalható rá időpont!`,
@@ -328,9 +324,8 @@ export class AppointmentsService {
     }
     // A vizsgálat végének is a rendelési időn belül kell lennie (pl. 17:45-ös kezdés 45 perces
     // vizsgálattal már túlnyúlna a 18:00-s záráson), és ugyanarra a napra kell esnie.
-    const end = new Date(endTime);
-    const endTimeStr = `${end.getHours().toString().padStart(2, '0')}:${end.getMinutes().toString().padStart(2, '0')}`;
-    if (end.toDateString() !== start.toDateString() || endTimeStr > workEnd) {
+    const endTimeStr = end.time;
+    if (end.date !== start.date || endTimeStr > workEnd) {
       throw new BadRequestException(
         `A vizsgálat ${endTimeStr}-kor érne véget, de a választott orvos rendelési ideje ${workEnd}-ig tart!`,
       );

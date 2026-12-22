@@ -1,8 +1,11 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import * as dotenv from 'dotenv';
+import { pinProcessTimeZone } from './common/time.util';
 
 dotenv.config();
+// Migrációk és seed is a rendelő időzónájában dolgozzanak (lásd time.util.ts)
+pinProcessTimeZone();
 
 // Ezt a DataSource-t a TypeORM CLI használja migrációk generálásához/futtatásához
 // (lásd package.json "migration:*" scriptjeit). Az alkalmazás saját maga a TypeOrmModule.forRootAsync-en

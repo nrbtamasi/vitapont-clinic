@@ -5,6 +5,7 @@ import { assertStaff } from '../common/assert-staff.util';
 import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
+import { clinicDateTimeParts } from '../common/time.util';
 
 @ApiTags('appointments')
 @ApiBearerAuth()
@@ -148,12 +149,13 @@ export class AppointmentsController {
   }
 
   // Az aznapra eső időpontot már senki sem módosíthatja/törölheti (túl kevés az előzetes értesítési idő).
+  // A "mai nap" magyar idő szerint értendő (korábban UTC-ben számolt, ami éjfél után 1-2 óráig eltért).
   private assertNotToday(appointment: { startTime: Date | string } | null) {
     if (!appointment) {
       return;
     }
-    const apptDate = new Date(appointment.startTime).toISOString().substring(0, 10);
-    const todayDate = new Date().toISOString().substring(0, 10);
+    const apptDate = clinicDateTimeParts(appointment.startTime).date;
+    const todayDate = clinicDateTimeParts(new Date()).date;
     if (apptDate === todayDate) {
       throw new BadRequestException('A mai napra eső időpontot már nem lehet módosítani!');
     }

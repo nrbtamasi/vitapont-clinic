@@ -2,6 +2,10 @@ import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { createValidationPipe } from './common/validation';
+import { pinProcessTimeZone } from './common/time.util';
+
+// Minden időpont-számítás és -tárolás a rendelő időzónájában (Europe/Budapest), lásd time.util.ts
+pinProcessTimeZone();
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

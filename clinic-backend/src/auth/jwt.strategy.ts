@@ -25,7 +25,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   // közben blokkolnak, a már kiadott (de még le nem járt) tokenje is azonnal érvénytelenné váljon,
   // ne kelljen megvárni a token lejáratát.
   async validate(payload: any) {
-    const user = await this.usersService.findOne(payload.sub);
+    const user = await this.usersService.findOne(Number(payload.sub));
     if (!user || user.isBlocked) {
       throw new UnauthorizedException('A fiókod le van tiltva.');
     }
@@ -37,6 +37,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ? await this.doctorAssistantsService.getDoctorIdsForAssistant(payload.sub)
       : [];
 
-    return { userId: payload.sub, email: payload.email, role: payload.role, assignedDoctorIds };
+    // A szerepkört és az e-mailt is az adatbázisból vesszük, nem a tokenből: így egy szerepkör-változás
+    // (pl. admin jog elvétele) azonnal érvényes, nem csak a token lejárta (1 óra) után.
+    return { userId: user.id, email: user.email, role: user.role, assignedDoctorIds };
   }
 }
