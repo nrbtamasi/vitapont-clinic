@@ -60,10 +60,25 @@ Futó szerver mellett elérhető a `http://localhost:3000/api-docs` címen. A le
 ## Tesztek
 
 ```bash
-npm test
+npm test           # unit tesztek (86 db, adatbázis nélkül, mock függőségekkel)
+npm run test:e2e   # HTTP-szintű integrációs teszt (14 db): valódi Nest alkalmazás, JWT, ValidationPipe
+npm run test:cov   # unit tesztek lefedettségi jelentéssel
 ```
 
-**Ismert korlátozás:** a projektben telepített `@nestjs/common`/`@nestjs/testing@12` csomagok kizárólag ESM modulként érhetők el, a jelenlegi Jest/ts-jest beállítás viszont CommonJS-alapú — emiatt a `*.spec.ts` fájlok jelenleg nem futtathatók a szokásos `npm test` paranccsal (ez a projekt függőségeinek pre-release jellegéből fakad, nem a saját kódtól). A megírt tesztek (pl. `appointments.service.spec.ts`, `auth.service.spec.ts`) emiatt szándékosan nem a `@nestjs/testing` `Test.createTestingModule()`-jét használják, hanem a service-eket közvetlenül, kézzel írt mock függőségekkel példányosítják — ez a réteg futtatható lenne, ha a teljes projekt ESM-re állna át (ez egy nagyobb, külön migrációt igénylő lépés).
+Mit fednek le a tesztek:
+
+| Fájl | Terület |
+|---|---|
+| `users/users.controller.spec.ts` | Felhasználókezelés jogosultságai (csak admin töröl, személyzet csak pácienst módosít, engedélylista, önvédelem) |
+| `appointments/appointments.controller.spec.ts` | Ki kinek foglalhat, ki melyik időpontot kezelheti/bírálhatja el, aznapi tilalom magyar idő szerint |
+| `appointments/appointments.service.spec.ts` | Foglalási szabályok: múlt, 1 éves ablak, szabadnap, rendelési idő (kezdés és vége), szolgáltatás, ütközés, jóváhagyás |
+| `users/users.service.spec.ts` | Jelszó-hash, e-mail normalizálás, minimális jelszóhossz, törlés idegen kulcs esetén |
+| `common/validation.spec.ts` | Szerveroldali bemenet-validáció (ismeretlen mezők, jelszóhossz, formátumok) |
+| `common/time.util.spec.ts` | Magyar időzóna (téli/nyári idő, éjfél körüli napváltás) |
+| `auth/*.spec.ts` | Bejelentkezés, regisztráció, a szerepkör és a tiltás az adatbázisból jön |
+| `test/api.e2e-spec.ts` | A fentiek HTTP kéréseken keresztül, együtt (401/403/400 válaszok) |
+
+**Megjegyzés a futtatáshoz:** a NestJS 12 csomagjai (`@nestjs/common`, `@nestjs/testing`) csak ES modulként érhetők el, a tesztek viszont CommonJS-re fordulnak. A Jest 30 Node 24.9+ alatt ezeket natívan be tudja tölteni (`require(esm)`), de csak akkor, ha a Node a `--experimental-vm-modules` kapcsolóval indul. Ezt az `npm test` / `npm run test:e2e` scriptek elvégzik; a sima `npx jest` parancs ezért hibát ad.
 
 ## Architektúra röviden
 

@@ -137,6 +137,13 @@ vitapont-clinic/
         └── services/
 ```
 
-## Ismert korlátozás
+## Tesztek
 
-A backend Jest-tesztjei jelenleg nem futtathatók az `npm test` paranccsal: a `@nestjs/common` és `@nestjs/testing` 12-es verziója kizárólag ESM modulként érhető el, a Jest/ts-jest beállítás viszont CommonJS-alapú. Részletek a [`clinic-backend/README.md`](clinic-backend/README.md)-ben.
+```bash
+cd clinic-backend
+npm test           # 86 unit teszt (jogosultságok, foglalási szabályok, validáció, időzóna)
+npm run test:e2e   # 14 HTTP-szintű integrációs teszt
+```
+
+A tesztek adatbázis nélkül futnak. Részletek: [`clinic-backend/README.md`](clinic-backend/README.md#tesztek).
+

@@ -10,6 +10,10 @@ const { config: tsconfig } = ts.readConfigFile(
 );
 const paths = tsconfig?.compilerOptions?.paths ?? {};
 
+// FONTOS: a NestJS 12 csomagjai csak ES modulként érhetők el, a tesztek viszont CommonJS-re
+// fordulnak. A Jest 30 Node 24.9+ alatt natívan be tudja tölteni őket (require(esm)), de ehhez a
+// Node-ot --experimental-vm-modules kapcsolóval kell indítani - ezt a package.json "test" scriptjei
+// teszik meg, ezért a teszteket mindig `npm test` / `npm run test:e2e` paranccsal futtasd.
 const config: Config = {
   moduleFileExtensions: ['js', 'json', 'ts'],
   rootDir: '.',
@@ -25,6 +29,8 @@ const config: Config = {
   ],
   coverageDirectory: './coverage',
   testEnvironment: 'node',
+  // A tesztek a rendelő időzónájában (Europe/Budapest) futnak, mint az alkalmazás
+  setupFiles: ['<rootDir>/test/setup-timezone.ts'],
 };
 
 export default config;

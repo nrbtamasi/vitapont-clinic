@@ -1,12 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AppointmentsService } from './appointments.service';
 
-// FONTOS: szándékosan NEM a @nestjs/testing Test.createTestingModule()-t használjuk itt (mint a többi
-// spec fájlban), hanem közvetlenül példányosítjuk a service-t kézzel írt mock függőségekkel. A telepített
-// @nestjs/testing csomag csak ESM-ként érhető el, ami a jelenlegi (CommonJS-alapú) ts-jest beállítással
-// nem futtatható - ez egy, ettől a feladattól független, mélyebb build-konfigurációs kérdés, aminek a
-// megoldása kívül esik ennek a feladatnak a keretein. A service maga egy sima TypeScript osztály, ezért
-// enélkül is tökéletesen tesztelhető.
+// A service-t közvetlenül, kézzel írt mock függőségekkel példányosítjuk (adatbázis nélkül): így az
+// üzleti szabályok (múlt, foglalási ablak, szabadnap, rendelési idő, szolgáltatás, ütközés) izoláltan
+// tesztelhetők. A tesztek a rendelő időzónájában futnak (test/setup-timezone.ts), így pl. a
+// "holnap 10:00" budapesti időt jelent.
 function tomorrowAt(hour: number, minute: number): Date {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -37,8 +35,14 @@ describe('AppointmentsService', () => {
   let doctorAssistantsService: any;
   let usersService: any;
   let notificationsService: any;
+  let overlapQuery: any;
 
   beforeEach(() => {
+    overlapQuery = {
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getCount: jest.fn().mockResolvedValue(0),
+    };
     appointmentsRepository = {
       create: jest.fn((dto) => dto),
       save: jest.fn((entity) => Promise.resolve({ id: 1, ...entity })),
@@ -46,6 +50,7 @@ describe('AppointmentsService', () => {
       find: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      createQueryBuilder: jest.fn(() => overlapQuery),
     };
     servicesRepository = { findOneBy: jest.fn().mockResolvedValue({ id: 1, durationMinutes: 30 }) };
     doctorLeaveService = { isDoctorOnLeave: jest.fn().mockResolvedValue(false) };
@@ -117,9 +122,97 @@ describe('AppointmentsService', () => {
   it('sikeres foglalás esetén elmenti az időpontot', async () => {
     const dto: any = { doctorId: 2, serviceId: 1, patientId: 3, startTime: tomorrowAt(10, 0) };
     const result = await service.create(dto);
-    expect(appointmentsRepository.create).toHaveBeenCalledWith(dto);
+    expect(appointmentsRepository.create).toHaveBeenCalledWith(expect.objectContaining({ doctorId: 2, serviceId: 1, patientId: 3 }));
     expect(appointmentsRepository.save).toHaveBeenCalled();
     expect(result).toMatchObject({ doctorId: 2, serviceId: 1 });
+  });
+
+  describe('befejezési idő (szerveroldali számítás)', () => {
+    it('a vége = kezdés + a szolgáltatás időtartama, a kliens által küldött értéket felülírja', async () => {
+      servicesRepository.findOneBy.mockResolvedValue({ id: 2, durationMinutes: 45 });
+      const start = tomorrowAt(10, 0);
+      const dto: any = { doctorId: 2, serviceId: 2, patientId: 3, startTime: start.toISOString(), endTime: tomorrowAt(9, 0).toISOString() };
+      await service.create(dto);
+      const saved = appointmentsRepository.create.mock.calls[0][0];
+      expect(new Date(saved.endTime).getTime() - start.getTime()).toBe(45 * 60_000);
+    });
+
+    it('elutasítja, ha a vizsgálat vége túlnyúlna a rendelési időn (17:45 + 45 perc)', async () => {
+      servicesRepository.findOneBy.mockResolvedValue({ id: 2, durationMinutes: 45 });
+      const dto: any = { doctorId: 2, serviceId: 2, patientId: 3, startTime: tomorrowAt(17, 45) };
+      await expect(service.create(dto)).rejects.toThrow('18:30-kor érne véget');
+      expect(appointmentsRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('elutasítja a nem létező szolgáltatást', async () => {
+      servicesRepository.findOneBy.mockResolvedValue(null);
+      const dto: any = { doctorId: 2, serviceId: 999, patientId: 3, startTime: tomorrowAt(10, 0) };
+      await expect(service.create(dto)).rejects.toThrow('nem létezik');
+    });
+  });
+
+  describe('ütközésvizsgálat (dupla foglalás ellen)', () => {
+    it('elutasítja a foglalást, ha az orvos sávja már foglalt', async () => {
+      overlapQuery.getCount.mockResolvedValue(1);
+      const dto: any = { doctorId: 2, serviceId: 1, patientId: 3, startTime: tomorrowAt(10, 0) };
+      await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictException);
+      expect(appointmentsRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('a lemondott időpontokat kihagyja, és a jóváhagyásra váró sávokat is vizsgálja', async () => {
+      const dto: any = { doctorId: 2, serviceId: 1, patientId: 3, startTime: tomorrowAt(10, 0) };
+      await service.create(dto);
+      expect(overlapQuery.where).toHaveBeenCalledWith('a.status <> :cancelled', expect.objectContaining({ cancelled: 'CANCELLED' }));
+    });
+
+    it('egyidejű foglalásnál az adatbázis EXCLUDE megkötésének hibáját 409-re fordítja', async () => {
+      appointmentsRepository.save.mockRejectedValue({ code: '23P01' });
+      const dto: any = { doctorId: 2, serviceId: 1, patientId: 3, startTime: tomorrowAt(10, 0) };
+      await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('módosításnál a módosított időpont önmagával nem ütközik', async () => {
+      appointmentsRepository.findOneBy.mockResolvedValue({ id: 8, doctorId: 2, serviceId: 1, startTime: tomorrowAt(9, 0) });
+      await service.update(8, { startTime: tomorrowAt(11, 0).toISOString() } as any, 'ADMIN');
+      expect(overlapQuery.andWhere).toHaveBeenCalledWith('a.id <> :excludeAppointmentId', { excludeAppointmentId: 8 });
+    });
+
+    it('a páciens módosítási kérése sem kérhet foglalt sávot', async () => {
+      appointmentsRepository.findOneBy.mockResolvedValue({ id: 8, doctorId: 2, serviceId: 1, startTime: tomorrowAt(9, 0), pendingStartTime: null });
+      overlapQuery.getCount.mockResolvedValue(1);
+      await expect(service.update(8, { startTime: tomorrowAt(11, 0).toISOString() } as any, 'PATIENT')).rejects.toBeInstanceOf(ConflictException);
+      expect(appointmentsRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('nem hagyható jóvá a kérés, ha a kért sávot időközben elfoglalták', async () => {
+      appointmentsRepository.findOneBy.mockResolvedValue({
+        id: 5, patientId: 3, pendingDoctorId: 2, pendingServiceId: 1,
+        pendingStartTime: tomorrowAt(10, 0), pendingEndTime: tomorrowAt(10, 30),
+      });
+      overlapQuery.getCount.mockResolvedValue(1);
+      await expect(service.approvePendingChange(5)).rejects.toBeInstanceOf(ConflictException);
+      expect(appointmentsRepository.update).not.toHaveBeenCalled();
+      expect(notificationsService.notify).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('foglalás a személyzet által, a páciens nevében', () => {
+    it('letiltott páciensnek nem foglalható időpont', async () => {
+      usersService.findOne.mockImplementation((id: number) =>
+        Promise.resolve(id === 3 ? { id: 3, role: 'PATIENT', isBlocked: true, phone: '1', tajNumber: '2' } : { id: 2, workStartTime: null, workEndTime: null }),
+      );
+      const dto: any = { doctorId: 2, serviceId: 1, patientId: 3, startTime: tomorrowAt(10, 0) };
+      await expect(service.create(dto, { bookedByStaff: true })).rejects.toThrow('le van tiltva');
+    });
+
+    it('a sikeres foglalásról értesíti a pácienst', async () => {
+      usersService.findOne.mockImplementation((id: number) =>
+        Promise.resolve(id === 3 ? { id: 3, role: 'PATIENT', isBlocked: false, phone: '1', tajNumber: '2' } : { id: 2, workStartTime: null, workEndTime: null }),
+      );
+      const dto: any = { doctorId: 2, serviceId: 1, patientId: 3, startTime: tomorrowAt(10, 0) };
+      await service.create(dto, { bookedByStaff: true });
+      expect(notificationsService.notify).toHaveBeenCalledWith(3, expect.stringContaining('Új időpontot rögzítettek'));
+    });
   });
 
   describe('approvePendingChange', () => {
