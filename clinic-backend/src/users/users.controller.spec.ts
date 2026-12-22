@@ -100,9 +100,10 @@ describe('UsersController jogosultságok', () => {
     expect(usersService.create.mock.calls[0][0].role).toBeUndefined();
   });
 
-  it('a naplóba csak a módosított mezők neve kerül, az értékük (pl. TAJ szám) nem', async () => {
-    await controller.update(DOCTOR, 5, { tajNumber: '123456789', phone: '+36301234567' });
-    expect(auditLog.record).toHaveBeenCalledWith(2, 'USER_UPDATED', 'user', 5, { changedFields: ['phone', 'tajNumber'] });
+  it('a naplóba csak a ténylegesen megváltozott mezők neve kerül, az értékük (pl. TAJ szám) nem', async () => {
+    users[5].phone = '+36301234567';
+    await controller.update(DOCTOR, 5, { tajNumber: '123456789', phone: '+36301234567', firstName: undefined });
+    expect(auditLog.record).toHaveBeenCalledWith(2, 'USER_UPDATED', 'user', 5, { changedFields: ['tajNumber'] });
     expect(JSON.stringify(auditLog.record.mock.calls)).not.toContain('123456789');
   });
 });

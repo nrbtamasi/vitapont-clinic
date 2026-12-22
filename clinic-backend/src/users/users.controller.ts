@@ -18,10 +18,12 @@ export class UsersController {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  // A naplóba csak a módosított mezők NEVE kerül, az értékük nem (adattakarékosság: pl. TAJ szám)
-  private changedFieldNames(dto: object): string[] {
+  // A naplóba csak a ténylegesen megváltozott mezők NEVE kerül, az értékük nem (adattakarékosság:
+  // pl. TAJ szám). A vezérlőpult a teljes űrlapot visszaküldi, ezért a korábbi értékkel hasonlítunk.
+  private changedFieldNames(dto: object, before: Record<string, any>): string[] {
+    const normalize = (value: unknown) => (value === '' || value === undefined ? null : value);
     return Object.entries(dto)
-      .filter(([, value]) => value !== undefined)
+      .filter(([key, value]) => value !== undefined && normalize(value) !== normalize(before[key]))
       .map(([key]) => key);
   }
 
@@ -111,7 +113,7 @@ export class UsersController {
         }
       }
       const updated = await this.usersService.update(id, updateUserDto);
-      await this.auditLog.record(req.user.userId, 'USER_UPDATED', 'user', id, { changedFields: this.changedFieldNames(updateUserDto) });
+      await this.auditLog.record(req.user.userId, 'USER_UPDATED', 'user', id, { changedFields: this.changedFieldNames(updateUserDto, target) });
       return updated;
     }
 
@@ -123,7 +125,7 @@ export class UsersController {
     const { username, email, firstName, lastName, phone, tajNumber, isBlocked } = updateUserDto;
     const allowed = { username, email, firstName, lastName, phone, tajNumber, isBlocked };
     const updated = await this.usersService.update(id, allowed);
-    await this.auditLog.record(req.user.userId, 'USER_UPDATED', 'user', id, { changedFields: this.changedFieldNames(allowed) });
+    await this.auditLog.record(req.user.userId, 'USER_UPDATED', 'user', id, { changedFields: this.changedFieldNames(allowed, target) });
     return updated;
   }
 
