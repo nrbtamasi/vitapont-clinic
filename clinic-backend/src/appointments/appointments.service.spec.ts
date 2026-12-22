@@ -31,6 +31,7 @@ function yesterdayAt(hour: number, minute: number): Date {
 describe('AppointmentsService', () => {
   let service: AppointmentsService;
   let appointmentsRepository: any;
+  let servicesRepository: any;
   let doctorLeaveService: any;
   let doctorServicesService: any;
   let doctorAssistantsService: any;
@@ -46,6 +47,7 @@ describe('AppointmentsService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
+    servicesRepository = { findOneBy: jest.fn().mockResolvedValue({ id: 1, durationMinutes: 30 }) };
     doctorLeaveService = { isDoctorOnLeave: jest.fn().mockResolvedValue(false) };
     doctorServicesService = { isServiceAllowedForDoctor: jest.fn().mockResolvedValue(true) };
     doctorAssistantsService = { getAssistantIdsForDoctor: jest.fn().mockResolvedValue([]) };
@@ -57,6 +59,7 @@ describe('AppointmentsService', () => {
 
     service = new AppointmentsService(
       appointmentsRepository,
+      servicesRepository,
       doctorLeaveService,
       doctorServicesService,
       doctorAssistantsService,

@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
-import { CreateUserDto } from '../users/dto/create-user.dto';
+import { RegisterDto } from '../users/dto/create-user.dto';
 import { DoctorAssistantsService } from '../doctor-assistants/doctor-assistants.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -15,8 +15,8 @@ export class AuthService {
 
   // Publikus regisztráció: bárki létrehozhatja a saját fiókját, de kizárólag PATIENT szerepkörrel.
   // A role mezőt szándékosan felülírjuk, hogy senki ne tudjon magának admin/doctor jogot igényelni.
-  async register(createUserDto: CreateUserDto) {
-    return this.usersService.create({ ...createUserDto, role: 'patient' });
+  async register(registerDto: RegisterDto) {
+    return this.usersService.create({ ...registerDto, role: 'patient' });
   }
 
   async login(email: string, pass: string) {

@@ -1,10 +1,13 @@
 import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { createValidationPipe } from './common/validation';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors();
+  // Globális szerveroldali bemenet-validáció (DTO-k + class-validator), lásd common/validation.ts
+  app.useGlobalPipes(createValidationPipe());
 
   // API dokumentáció: http://localhost:3000/api-docs
   const swaggerConfig = new DocumentBuilder()

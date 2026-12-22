@@ -249,7 +249,21 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  // Admin bárkit szerkeszthet; orvos/asszisztens csak pácienst (a backend ugyanezt kényszeríti ki)
+  canEditUser(user: any): boolean {
+    return this.isAdmin || String(user?.role).toUpperCase() === 'PATIENT';
+  }
+
+  // Saját fiókját az admin sem tilthatja le (és a szerepkörét sem állíthatja át)
+  get isEditingSelf(): boolean {
+    return String(this.selectedUser?.id) === String(this.loggedInUserId);
+  }
+
   openUserModal(user: any) {
+    if (!this.canEditUser(user)) {
+      this.toast.info('Munkatársak adatait csak adminisztrátor módosíthatja.');
+      return;
+    }
     // Készítünk egy másolatot.
     this.selectedUser = { ...user };
 
@@ -270,18 +284,21 @@ export class DashboardComponent implements OnInit {
 
     // Ügyeljünk rá, hogy a backend végpontod (PATCH) pontosan milyen kulcsokat vár!
     // Ha camelCase-t küld ki (firstName), valószínűleg a fogadásnál is azt várja.
-    const payload = {
+    const payload: any = {
       username: this.selectedUser.username,
       email: this.selectedUser.email,
       firstName: this.selectedUser.firstName,
       lastName: this.selectedUser.lastName,
-      phone: this.selectedUser.phone,
-      tajNumber: this.selectedUser.tajNumber,
-      role: this.selectedUser.role,
+      phone: this.selectedUser.phone || null,
+      tajNumber: this.selectedUser.tajNumber || null,
       isBlocked: this.selectedUser.isBlocked,
-      workStartTime: this.selectedUser.workStartTime || null,
-      workEndTime: this.selectedUser.workEndTime || null
     };
+    // Szerepkört és rendelési időt csak admin módosíthat
+    if (this.isAdmin) {
+      payload.role = this.selectedUser.role;
+      payload.workStartTime = this.selectedUser.workStartTime || null;
+      payload.workEndTime = this.selectedUser.workEndTime || null;
+    }
 
     this.http.patch(`http://localhost:3000/users/${this.selectedUser.id}`, payload).subscribe({
       next: () => {
@@ -291,7 +308,7 @@ export class DashboardComponent implements OnInit {
       },
       error: (err) => {
         console.error('Hiba a módosításnál:', err);
-        this.toast.error('Hiba történt a mentés során.');
+        this.toast.error(err?.error?.message || 'Hiba történt a mentés során.');
       }
     });
   }
@@ -383,7 +400,7 @@ export class DashboardComponent implements OnInit {
       },
       error: (err) => {
         console.error('Hiba a felhasználó létrehozásakor:', err);
-        this.toast.error('Hiba történt a felhasználó létrehozása során.');
+        this.toast.error(err?.error?.message || 'Hiba történt a felhasználó létrehozása során.');
       }
     });
   }

@@ -77,7 +77,7 @@ export class ProfileComponent implements OnInit {
       },
       error: (err) => {
         console.error('Hiba a profil mentésekor:', err);
-        this.errorMessage = 'Hiba történt a mentés során. Előfordulhat, hogy ez az e-mail cím vagy felhasználónév már foglalt.';
+        this.errorMessage = err?.error?.message || 'Hiba történt a mentés során. Előfordulhat, hogy ez az e-mail cím vagy felhasználónév már foglalt.';
         this.cdr.detectChanges();
       }
     });

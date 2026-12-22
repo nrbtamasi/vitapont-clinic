@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 import { Appointment } from './entities/appointment.entity';
+import { Service } from '../services/entities/service.entity';
 import { PUBLIC_USER_FIELDS, UsersService } from '../users/users.service';
 import { DoctorLeaveService } from '../doctor-leave/doctor-leave.service';
 import { DoctorServicesService } from '../doctor-services/doctor-services.service';
@@ -15,6 +16,8 @@ export class AppointmentsService {
   constructor(
     @InjectRepository(Appointment)
     private appointmentsRepository: Repository<Appointment>,
+    @InjectRepository(Service)
+    private servicesRepository: Repository<Service>,
     private doctorLeaveService: DoctorLeaveService,
     private doctorServicesService: DoctorServicesService,
     private doctorAssistantsService: DoctorAssistantsService,
@@ -27,10 +30,11 @@ export class AppointmentsService {
   async create(createAppointmentDto: CreateAppointmentDto, options: { bookedByStaff?: boolean } = {}) {
     this.assertNotInPast(createAppointmentDto.startTime);
     this.assertWithinBookingWindow(createAppointmentDto.startTime);
-    await this.assertDoctorAvailable(createAppointmentDto.doctorId, createAppointmentDto.startTime);
-    if (createAppointmentDto.serviceId) {
-      await this.assertServiceAllowed(createAppointmentDto.doctorId, createAppointmentDto.serviceId);
-    }
+    // A befejezést mindig a szerver számolja a szolgáltatás időtartamából (a kliens értékét felülírjuk)
+    const endTime = await this.computeEndTime(createAppointmentDto.serviceId, createAppointmentDto.startTime);
+    createAppointmentDto.endTime = endTime.toISOString();
+    await this.assertDoctorAvailable(createAppointmentDto.doctorId, createAppointmentDto.startTime, endTime);
+    await this.assertServiceAllowed(createAppointmentDto.doctorId, createAppointmentDto.serviceId);
     if (options.bookedByStaff) {
       await this.assertBookablePatient(createAppointmentDto.patientId!);
     } else if (createAppointmentDto.patientId) {
@@ -70,6 +74,16 @@ export class AppointmentsService {
     });
   }
 
+  // Az időpont vége = kezdés + a szolgáltatás időtartama. Így a vége nem kerülhet a kezdés elé, és a
+  // vizsgálat hossza sem függ attól, mit küld a kliens.
+  private async computeEndTime(serviceId: number, startTime: string | Date): Promise<Date> {
+    const service = await this.servicesRepository.findOneBy({ id: serviceId });
+    if (!service) {
+      throw new BadRequestException('A választott szolgáltatás nem létezik!');
+    }
+    return new Date(new Date(startTime).getTime() + service.durationMinutes * 60_000);
+  }
+
   // Múltbeli időpontra nem lehet foglalni
   private assertNotInPast(startTime: string | Date) {
     if (new Date(startTime) < new Date()) {
@@ -103,6 +117,8 @@ export class AppointmentsService {
   // állapotba kerül - staff (admin/doctor/assistant) módosítása viszont, mint eddig, azonnal alkalmazódik.
   async update(id: number, updateAppointmentDto: UpdateAppointmentDto, requesterRole?: string) {
     const isPatientRequest = requesterRole?.toLowerCase() === 'patient';
+    // A befejezést nem a klienstől vesszük át, hanem lent, a szolgáltatás időtartamából számoljuk újra
+    delete updateAppointmentDto.endTime;
 
     // Nincs módosítandó mező (pl. üres kérés): a TypeORM üres update-re hibát dobna, ezért nem csinálunk semmit
     if (Object.values(updateAppointmentDto).every((value) => value === undefined)) {
@@ -128,12 +144,13 @@ export class AppointmentsService {
         this.assertNotInPast(effectiveStart);
         this.assertWithinBookingWindow(effectiveStart);
       }
-      if (effectiveDoctorId && effectiveStart) {
-        await this.assertDoctorAvailable(effectiveDoctorId, effectiveStart);
+      if (!current || !effectiveDoctorId || !effectiveStart || !effectiveServiceId) {
+        throw new BadRequestException('Az időpont nem található.');
       }
-      if (effectiveDoctorId && effectiveServiceId) {
-        await this.assertServiceAllowed(effectiveDoctorId, effectiveServiceId);
-      }
+      const effectiveEnd = await this.computeEndTime(effectiveServiceId, effectiveStart);
+      updateAppointmentDto.endTime = effectiveEnd.toISOString();
+      await this.assertDoctorAvailable(effectiveDoctorId, effectiveStart, effectiveEnd);
+      await this.assertServiceAllowed(effectiveDoctorId, effectiveServiceId);
     }
     await this.appointmentsRepository.update(id, updateAppointmentDto);
     return this.findOne(id);
@@ -153,14 +170,12 @@ export class AppointmentsService {
     const effectiveDoctorId = updateAppointmentDto.doctorId ?? current.doctorId;
     const effectiveServiceId = updateAppointmentDto.serviceId ?? current.serviceId;
     const effectiveStart = updateAppointmentDto.startTime ?? current.startTime;
-    const effectiveEnd = updateAppointmentDto.endTime ?? current.endTime;
 
     this.assertNotInPast(effectiveStart);
     this.assertWithinBookingWindow(effectiveStart);
-    await this.assertDoctorAvailable(effectiveDoctorId, effectiveStart);
-    if (effectiveServiceId) {
-      await this.assertServiceAllowed(effectiveDoctorId, effectiveServiceId);
-    }
+    const effectiveEnd = await this.computeEndTime(effectiveServiceId, effectiveStart);
+    await this.assertDoctorAvailable(effectiveDoctorId, effectiveStart, effectiveEnd);
+    await this.assertServiceAllowed(effectiveDoctorId, effectiveServiceId);
 
     await this.appointmentsRepository.update(id, {
       pendingDoctorId: effectiveDoctorId,
@@ -193,7 +208,7 @@ export class AppointmentsService {
     }
 
     // Jóváhagyáskor is újra ellenőrizzük, hátha időközben megváltozott a helyzet (pl. az orvos szabadnapos lett)
-    await this.assertDoctorAvailable(current.pendingDoctorId!, current.pendingStartTime);
+    await this.assertDoctorAvailable(current.pendingDoctorId!, current.pendingStartTime, current.pendingEndTime!);
     if (current.pendingServiceId) {
       await this.assertServiceAllowed(current.pendingDoctorId!, current.pendingServiceId);
     }
@@ -235,9 +250,9 @@ export class AppointmentsService {
     return this.findOne(id);
   }
 
-  // Az adott orvos az adott napon nincs-e szabadságra jelentve, és a kért időpont beleesik-e
-  // az orvos saját rendelési idejébe (ha nincs egyedileg beállítva, az alapértelmezett 08:00-18:00 érvényes).
-  private async assertDoctorAvailable(doctorId: number, startTime: string | Date) {
+  // Az adott orvos az adott napon nincs-e szabadságra jelentve, és a kért időpont (kezdete ÉS vége)
+  // beleesik-e az orvos saját rendelési idejébe (ha nincs egyedileg beállítva, 08:00-18:00 érvényes).
+  private async assertDoctorAvailable(doctorId: number, startTime: string | Date, endTime: string | Date) {
     // Helyi (nem UTC) dátum/idő mezőkből számolunk, hogy elkerüljük az időzóna-eltolódásból adódó
     // hibás napra/órára illesztést (lásd a hónap-nézeti "van szabad időpont" jelzésnél talált hasonló hibát).
     const start = new Date(startTime);
@@ -260,6 +275,15 @@ export class AppointmentsService {
     if (timeStr < workStart || timeStr >= workEnd) {
       throw new BadRequestException(
         `A választott orvos rendelési ideje ${workStart}-${workEnd}, ezen kívül nem foglalható rá időpont!`,
+      );
+    }
+    // A vizsgálat végének is a rendelési időn belül kell lennie (pl. 17:45-ös kezdés 45 perces
+    // vizsgálattal már túlnyúlna a 18:00-s záráson), és ugyanarra a napra kell esnie.
+    const end = new Date(endTime);
+    const endTimeStr = `${end.getHours().toString().padStart(2, '0')}:${end.getMinutes().toString().padStart(2, '0')}`;
+    if (end.toDateString() !== start.toDateString() || endTimeStr > workEnd) {
+      throw new BadRequestException(
+        `A vizsgálat ${endTimeStr}-kor érne véget, de a választott orvos rendelési ideje ${workEnd}-ig tart!`,
       );
     }
   }

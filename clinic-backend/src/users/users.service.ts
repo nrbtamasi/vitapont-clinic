@@ -1,19 +1,18 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, FindOptionsSelect } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { MIN_PASSWORD_LENGTH } from '../common/validation';
 import { User } from './entities/user.entity';
 
 // Postgres hibakód egyedi kulcs (unique constraint) megsértésére - az email oszlopon már
 // DB-szinten is van UNIQUE constraint, ez a race condition elleni végső védelmi vonal.
 const UNIQUE_VIOLATION = '23505';
 
-// A jelszóra vonatkozó minimumkövetelmény - a kliens oldali validáció mellett a szerver
-// oldalon is kikényszerítjük, hogy egy kliens-oldali ellenőrzés megkerülésével (pl. közvetlen
-// API hívással) se lehessen ennél rövidebb jelszót beállítani.
-const MIN_PASSWORD_LENGTH = 8;
+// Postgres hibakód idegen kulcs megsértésére (pl. olyan felhasználó törlése, akihez időpont tartozik)
+const FOREIGN_KEY_VIOLATION = '23503';
 
 // A passwordHash sosem mehet ki a válaszban, ezért ezt a listát adjuk vissza kliensnek szánt lekérdezéseknél.
 // Más modulok (pl. appointments) is ezt használják, amikor a User entitást relációként betöltik.
@@ -49,6 +48,11 @@ export class UsersService {
     const existing = await this.findByEmail(normalizedEmail);
     if (existing) {
       throw new ConflictException('Ez az e-mail cím már regisztrálva van.');
+    }
+
+    // A DTO-validáció mellett itt is ellenőrizzük (mélységi védelem, és így unit tesztelhető is)
+    if (!password || password.length < MIN_PASSWORD_LENGTH) {
+      throw new BadRequestException(`A jelszónak legalább ${MIN_PASSWORD_LENGTH} karakter hosszúnak kell lennie!`);
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -92,7 +96,17 @@ export class UsersService {
   }
 
   // U - UPDATE: Felhasználó adatainak frissítése
+  // A paraméter mindig a kontroller által már engedélylistára szűrt DTO (lásd UsersController.update),
+  // ismeretlen mező (pl. passwordHash) a globális ValidationPipe miatt el sem juthat idáig.
   async update(id: number, updateUserDto: UpdateUserDto) {
+    // A kontroller az engedélylistán kívüli mezőket undefined-ra állíthatja - ezeket kihagyjuk
+    updateUserDto = Object.fromEntries(
+      Object.entries(updateUserDto).filter(([, value]) => value !== undefined),
+    ) as UpdateUserDto;
+    if (Object.keys(updateUserDto).length === 0) {
+      throw new BadRequestException('Nincs módosítandó adat!');
+    }
+
     if (updateUserDto.email !== undefined) {
       const normalizedEmail = updateUserDto.email?.trim().toLowerCase();
       const existing = await this.findByEmail(normalizedEmail);
@@ -153,7 +167,17 @@ export class UsersService {
 
   // D - DELETE: Felhasználó törlése ID alapján
   async remove(id: number) {
-    await this.usersRepository.delete(id);
+    const result = await this.usersRepository.delete(id).catch((err: any) => {
+      if (err.code === FOREIGN_KEY_VIOLATION) {
+        throw new ConflictException(
+          'A felhasználóhoz időpontok tartoznak, ezért nem törölhető. Törlés helyett tiltsd le a fiókot!',
+        );
+      }
+      throw err;
+    });
+    if (!result.affected) {
+      throw new NotFoundException('A felhasználó nem található.');
+    }
     return { message: `A(z) ${id}. azonosítójú felhasználó sikeresen törölve lett.` };
   }
 

@@ -37,6 +37,12 @@ export class RegisterComponent {
       return;
     }
 
+    // Ugyanaz a szabály, mint a szerveren (a szerver is ellenőrzi, ez csak az azonnali visszajelzés)
+    if (this.password.length < 8) {
+      this.errorMessage = 'A jelszónak legalább 8 karakter hosszúnak kell lennie!';
+      return;
+    }
+
     this.http.post<any>('http://localhost:3000/auth/register', {
       firstName: this.firstName,
       lastName: this.lastName,
@@ -50,7 +56,8 @@ export class RegisterComponent {
         setTimeout(() => this.router.navigate(['/login']), 1500);
       },
       error: (err) => {
-        this.errorMessage = 'Hiba történt a regisztráció során. Előfordulhat, hogy ez az e-mail cím vagy felhasználónév már foglalt.';
+        // A szerver validációs (400) és foglalt e-mail (409) hibaüzenete magyarul, közvetlenül megjeleníthető
+        this.errorMessage = err?.error?.message || 'Hiba történt a regisztráció során. Előfordulhat, hogy ez az e-mail cím vagy felhasználónév már foglalt.';
         this.cdr.detectChanges();
       }
     });

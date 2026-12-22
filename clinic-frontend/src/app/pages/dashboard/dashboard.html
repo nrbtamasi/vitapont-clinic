@@ -96,8 +96,9 @@
         <tr
           *ngFor="let user of users"
           (click)="openUserModal(user)"
-          class="clickable-row"
-          [ngClass]="{'highlighted-row': user.id === highlightedUserId}">
+          [class.clickable-row]="canEditUser(user)"
+          [ngClass]="{'highlighted-row': user.id === highlightedUserId}"
+          [title]="canEditUser(user) ? '' : 'Munkatársak adatait csak adminisztrátor módosíthatja'">
           <td>{{ user.id }}</td>
           <td>{{ user.role }}</td>
           <td>{{ user.email }}</td>
@@ -154,7 +155,7 @@
         <!-- A szerepkör csak ADMIN felhasználóknak elérhető -->
         <div class="form-group full-width" *ngIf="isAdmin">
           <label>Szerepkör</label>
-          <select [(ngModel)]="selectedUser.role">
+          <select [(ngModel)]="selectedUser.role" [disabled]="isEditingSelf">
             <option value="ADMIN">ADMIN</option>
             <option value="DOCTOR">DOCTOR</option>
             <option value="ASSISTANT">ASSISTANT</option>
@@ -163,11 +164,11 @@
         </div>
 
         <!-- Csak DOCTOR szerepkörnél értelmezett: saját rendelési idő, ha üres, az alapértelmezett 08:00-18:00 érvényes -->
-        <div class="form-group" *ngIf="selectedUser.role === 'DOCTOR'">
+        <div class="form-group" *ngIf="isAdmin && selectedUser.role === 'DOCTOR'">
           <label>Rendelés kezdete</label>
           <input type="time" [(ngModel)]="selectedUser.workStartTime">
         </div>
-        <div class="form-group" *ngIf="selectedUser.role === 'DOCTOR'">
+        <div class="form-group" *ngIf="isAdmin && selectedUser.role === 'DOCTOR'">
           <label>Rendelés vége</label>
           <input type="time" [(ngModel)]="selectedUser.workEndTime">
         </div>
@@ -178,6 +179,7 @@
           <button
             type="button"
             class="btn-block"
+            *ngIf="!isEditingSelf"
             [ngClass]="{'unblock': selectedUser.isBlocked}"
             (click)="toggleBlockStatus()">
             {{ selectedUser.isBlocked ? 'Blokkolás Feloldása' : 'Felhasználó Blokkolása' }}

@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppointmentsService } from './appointments.service';
 import { AppointmentsController } from './appointments.controller';
 import { Appointment } from './entities/appointment.entity';
+import { Service } from '../services/entities/service.entity';
 import { DoctorLeaveModule } from '../doctor-leave/doctor-leave.module';
 import { DoctorServicesModule } from '../doctor-services/doctor-services.module';
 import { DoctorAssistantsModule } from '../doctor-assistants/doctor-assistants.module';
@@ -11,7 +12,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Appointment]),
+    TypeOrmModule.forFeature([Appointment, Service]),
     DoctorLeaveModule,
     DoctorServicesModule,
     DoctorAssistantsModule,

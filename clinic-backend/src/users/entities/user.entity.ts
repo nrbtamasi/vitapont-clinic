@@ -24,10 +24,10 @@ export class User {
   passwordHash: string;
 
   @Column({ type: 'varchar', length: 20, nullable: true })
-  phone: string;
+  phone: string | null;
 
   @Column({ name: 'taj_number', type: 'varchar', length: 20, nullable: true })
-  tajNumber: string;
+  tajNumber: string | null;
 
   @Column({ name: 'is_blocked', type: 'boolean', default: false })
   isBlocked: boolean;
